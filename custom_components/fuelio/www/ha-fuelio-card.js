@@ -1051,14 +1051,14 @@ const ENTITY_SLUGS = Object.freeze({
       const expected = Number(selected?.other || 0);
       const verified = complete && Math.abs(amount - expected) < 0.011;
       const content = !attrs
-        ? '<div class="notice">Utgiftsdetaljer saknas. Uppdatera integrationen för att visa poster.</div>'
+        ? `<div class="notice">${esc(t("expenses.missing", "Utgiftsdetaljer saknas. Uppdatera integrationen för att visa poster."))}</div>`
         : !items.length && totalCount === 0
-          ? '<div class="notice">Inga bokförda övriga utgifter för vald månad.</div>'
-          : `${items.map((item) => `<div class="expense-item"><span class="expense-date">${esc(item.date)}</span><div class="expense-label"><strong>${esc(item.category || "Okategoriserat")}</strong>${item.title ? `<div class="expense-sub">${esc(item.title)}</div>` : ""}</div><span class="expense-amount">${esc(kroner(Number(item.amount)))}</span></div>`).join("")}
-            ${complete ? `<div class="expense-check">${verified ? "✓ " : "⚠ "}${esc(kroner(amount))} / ${esc(kroner(expected))} · ${verified ? "Avstämt mot månadssumman" : "Kontrollera differensen mot månadssumman"}</div>`
-            : `<div class="notice">Visar ${items.length} av ${totalCount} poster för månaden. Äldre poster kan saknas på grund av lagringsgränsen (${Number(attrs.limit) || 64} senaste).</div>`}
+          ? `<div class="notice">${esc(t("expenses.empty", "Inga bokförda övriga utgifter för vald månad."))}</div>`
+          : `${items.map((item) => `<div class="expense-item"><span class="expense-date">${esc(item.date)}</span><div class="expense-label"><strong>${esc(item.category || t("expenses.uncategorized", "Okategoriserat"))}</strong>${item.title ? `<div class="expense-sub">${esc(item.title)}</div>` : ""}</div><span class="expense-amount">${esc(kroner(Number(item.amount)))}</span></div>`).join("")}
+            ${complete ? `<div class="expense-check">${verified ? "✓ " : "⚠ "}${esc(kroner(amount))} / ${esc(kroner(expected))} · ${esc(verified ? t("expenses.reconciled", "Avstämt mot månadssumman") : t("expenses.mismatch", "Kontrollera differensen mot månadssumman"))}</div>`
+            : `<div class="notice">${esc(t("expenses.displayed", "Visar"))} ${items.length} ${esc(t("expenses.of", "av"))} ${totalCount} ${esc(t("expenses.items", "poster för månaden. Äldre poster kan saknas på grund av lagringsgränsen"))} (${Number(attrs.limit) || 64} ${esc(t("expenses.latest", "senaste"))}).</div>`}
           `;
-      return `<div class="expense-details"><button type="button" data-expense-toggle aria-expanded="${this._expenseDetailsOpen}"><span>🧾 Specificerade utgifter · ${esc(monthName(month))}</span><span aria-hidden="true">${this._expenseDetailsOpen ? "⌃" : "⌄"}</span></button>${this._expenseDetailsOpen ? `<div class="expense-details-content">${content}</div>` : ""}</div>`;
+      return `<div class="expense-details"><button type="button" data-expense-toggle aria-expanded="${this._expenseDetailsOpen}"><span>🧾 ${esc(t("expenses.details", "Specificerade utgifter"))} · ${esc(monthName(month))}</span><span aria-hidden="true">${this._expenseDetailsOpen ? "⌃" : "⌄"}</span></button>${this._expenseDetailsOpen ? `<div class="expense-details-content">${content}</div>` : ""}</div>`;
     }
     _recordTile(key, title, unit) {
       const entry = this._state(key);
