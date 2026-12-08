@@ -26,6 +26,14 @@ add('sensor.externa_sensorer_fuelio_vehicle_monthly_cost_breakdown', 'monthly_co
     categories: [{ name: 'Parkering', amount: 200 }, { name: 'Underhåll', amount: 34.9 }] }],
   categories_all: [{ name: 'Parkering', amount: 200 }, { name: 'Underhåll', amount: 34.9 }], estimated_lifetime: { estimated_fuel: 150, estimated_total: 350 }, lifetime_odometer_km: 205, latest_two_consumption: 5.55, latest_two_consumption_count: 2
 });
+add('sensor.externa_sensorer_fuelio_vehicle_booked_expense_entries', 'expense_details', 2, {
+  items: [
+    { date: '2026-09-10', category: 'Parkering', amount: 125.5, title: 'Garage' },
+    { date: '2026-09-05', category: 'Tvätt', amount: 74.5, title: 'Biltvätt' },
+  ],
+  month_counts: { '2026-09': 2 },
+  limit: 64,
+});
 add('sensor.externa_sensorer_fuelio_vehicle_fuel_cost_per_logged_km_since_import_start', 'fuel_cost_per_km_all', 9);
 add('sensor.externa_sensorer_fuelio_vehicle_total_cost_per_logged_km_since_import_start', 'total_cost_per_km_all', 12);
 card.hass = { states, entities };
@@ -65,6 +73,16 @@ assert.match(html, /21,98 kr\/L/);
 assert.match(html, /Utgifter per kategori · 2026/);
 assert.match(html, /data-chart="categories"/);
 assert.match(html, /Visa graf/);
+card._toggleExpander("costs", "section");
+card._expenseDetailsOpen = true;
+card._render();
+const detailed = card.shadowRoot.innerHTML;
+assert.match(detailed, /Specificerade utgifter/);
+assert.match(detailed, /Garage/);
+assert.match(detailed, /2026-09-10/);
+assert.match(detailed, /125,50 kr/);
+assert.match(detailed, /Avstämt mot månadssumman/);
+card._expenseDetailsOpen = false;
 card._toggleExpander("service", "section");
 card._render();
 const serviceHtml = card.shadowRoot.innerHTML;
