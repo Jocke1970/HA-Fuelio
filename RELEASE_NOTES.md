@@ -1,3 +1,15 @@
+# HA-Fuelio 2026.12.0b1 🌍💳
+
+Shared desktop/mobile language catalogs and selected-month booked expense detail view.
+
+- Add dedicated, bounded expense-detail sensor (43 sensors total) exposing the 64 newest booked, non-income, non-template, non-future expense records with date, category, amount and optional short title; no raw rows, identifiers or GPS.
+- Add a default-closed **Specificerade utgifter / Itemized expenses** sub-expander within Costs, following the currently selected month, listing individual entries and reconciling against the selected month's booked non-fuel total when detail coverage is complete.
+- Clearly identify partial history and avoid pretending an incomplete 64-row subset is a full month.
+- Move the shared Swedish and English frontend text catalogs into `www/i18n/{sv,en}.json` and load through a shared local `fuelio-i18n.js` module, leaving existing native Home Assistant backend translation files intact. Unsupported locales use English.
+- Add parsing, UI and language regression checks, keeping the accepted 11-section desktop accordion unchanged.
+- Note: the initial frontend migration uses a compatibility bridge for older templates, while new expense UI is keyed explicitly. Do not equate this with a completed per-element key migration.
+- No changes to Fuelio export files, calibration logic, source entity IDs, the existing 42 sensors or main/stable release.
+
 # HA-Fuelio 2026.11.3b5 🧩🚙
 
 Unified compact dashboard accordion polish.
