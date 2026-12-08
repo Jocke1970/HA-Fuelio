@@ -156,6 +156,9 @@
       },
       "monthly_cost_breakdown": {
         "name": "Monthly cost breakdown"
+      },
+      "expense_details": {
+        "name": "Booked expense entries"
       }
     }
   },
