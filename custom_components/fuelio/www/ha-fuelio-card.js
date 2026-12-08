@@ -55,66 +55,29 @@ const ENTITY_SLUGS = Object.freeze({
   const monthName = (key) => /^\d{4}-(0[1-9]|1[0-2])$/.test(key)
     ? new Intl.DateTimeFormat(UI_LANGUAGE, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${key}-01T12:00:00Z`))
     : "Okänd månad";
-  const EN_REPLACEMENTS = [
-    ["Kalibrera aktuell tank", "Calibrate current tank"],
-    ["Ange bilens/OBD-källans aktuella bränslemängd. Räckvidd och snittförbrukning är valfria kontrollvärden. Lämna bränsle kvar tomt om du vill använda den äldre kalibreringen enbart mot räckvidd.", "Enter the current fuel amount reported by the vehicle/OBD source. Range and average consumption are optional consistency checks. Leave fuel left blank to use the legacy range-only calibration."],
-    ["OBD-snittförbrukning", "OBD average consumption"],
-    ["(valfri)", "(optional)"],
-    ["Ange bränsle kvar eller räckvidd.", "Enter fuel left or range."],
-    ["Ange bränsle kvar mellan 0 och 500 L.", "Enter fuel left between 0 and 500 L."],
-    ["Ange OBD-snitt mellan 0,1 och 100 L/100 km.", "Enter OBD average consumption between 0.1 and 100 L/100 km."],
-    ["Automatiskt Fuelio-underlag", "Automatic Fuelio basis"],
-    ["Läser Fuelio …", "Loading Fuelio …"], ["Data tillgänglig", "Data available"], ["Data saknas", "Data unavailable"],
-    ["ZIP uppdaterad", "ZIP updated"], ["Senaste resa", "Latest trip"], ["Tank & räckvidd", "Tank & range"],
-    ["Bränsle kvar", "Fuel remaining"], ["Teoretisk räckvidd", "Theoretical range"], ["Sedan senaste tankning", "Since last fuel-up"],
-    ["Nästa tankning", "Next fuel-up"], ["Tillfälligt förbrukningsunderlag", "Temporary consumption basis"],
-    ["Mätarställning", "Odometer"], ["Drivmedel", "Fuel"], ["Bokförda utgifter", "Booked expenses"],
-    ["Körkostnad", "Driving cost"], ["Aktuell", "Current"], ["Denna månad", "This month"],
-    ["Innevarande år", "Current year"], ["Sedan importstart", "Since import start"], ["Löpande snitt", "Running average"],
-    ["Tankat denna månad", "Fuelled this month"], ["Tankat i år", "Fuelled this year"], ["Bränsle · månad", "Fuel · month"],
-    ["Övrigt · månad", "Other · month"], ["Bränsle · år", "Fuel · year"], ["Övrigt · år", "Other · year"],
-    ["Beräknat bränsle · månad", "Estimated fuel · month"], ["Beräknat bränsle · år", "Estimated fuel · year"],
-    ["Årsöversikt", "Annual overview"], ["Resestatistik", "Trip statistics"], ["Kostnader", "Costs"],
-    ["Pris- & förbrukningsrekord", "Price & consumption records"], ["Service & underhåll", "Service & maintenance"],
-    ["Versionsinformation", "Version information"], ["Visa år", "Select year"], ["Visa månad", "Select month"],
-    ["Årsrapport", "Annual report"], ["Månadsstatistik", "Monthly statistics"], ["Nivå", "Level"],
-    ["Månad", "Month"], ["Vecka", "Week"], ["Dag", "Day"], ["Antal resor", "Trip count"],
-    ["Körtid", "Travel time"], ["Snitt per resa", "Average per trip"], ["Snitt/resa", "Avg/trip"],
-    ["TripDist vs ODO-sträcka", "TripDist vs ODO distance"], ["ODO-sträcka", "ODO distance"], ["Graf", "Chart"],
-    ["Ingen resestatistik för vald period.", "No trip statistics for the selected period."],
-    ["Ingen underliggande resedata för vald period.", "No underlying trip data for the selected period."],
-    ["Ingen månadsdata för valt år.", "No monthly data for the selected year."],
-    ["Inga kategoriserade utgifter för perioden.", "No categorized expenses for this period."],
-    ["Inga kategoriserade utgifter för valt år.", "No categorized expenses for the selected year."],
-    ["Rullande 3-perioders medel", "Rolling 3-period average"], ["Kalibrera teoretisk räckvidd", "Calibrate theoretical range"],
-    ["Bilens räckvidd just nu", "Vehicle range now"], ["Kalibrera", "Calibrate"], ["Återställ automatisk", "Restore automatic"],
-    ["Senaste tankning", "Latest fuel-up"], ["Senaste literpris", "Latest fuel price"], ["Rapporterad förbrukning", "Reported consumption"],
-    ["Beräknad förbrukning", "Estimated consumption"], ["Bränslekostnad", "Fuel cost"], ["Övriga utgifter", "Other expenses"],
-    ["Total kostnad", "Total cost"], ["Körsträcka", "Distance"], ["Bränsle/km", "Fuel/km"], ["Totalt/km", "Total/km"],
-    ["Antal tankningar", "Fuel-ups"], ["Literpris · kalenderåret", "Fuel price · calendar year"],
-    ["Rapporterad förbrukning · kalenderåret", "Reported consumption · calendar year"],
-    ["Rapporterad förbrukning · sedan importstart", "Reported consumption · since import start"],
-    ["Lägsta", "Lowest"], ["Högsta", "Highest"], ["Senaste ZIP-uppdatering", "Latest ZIP update"],
-    ["Stäng graf", "Close chart"], ["Grafen är inte tillgänglig ännu.", "The chart is not available yet."],
-    ["Dag är bottennivån. Graf per enskild resa kräver en separat resedatamodell och visas därför inte här.", "Day is the terminal level. Per-trip charts require a separate trip data model and are not shown here."],
-    ["TripDist och ODO är två separata mätningar.", "TripDist and ODO are separate measurements."],
-    ["TripDist kommer från Fuelios loggade/GPS-baserade körsträcka; ODO-sträcka räknas från tillgängliga mätarställnings-checkpoints.", "TripDist comes from Fuelio's logged/GPS-based distance; ODO distance is calculated from available odometer checkpoints."],
-    ["Bokförda utgifter per avläst ODO-kilometer", "Booked expenses per observed ODO kilometre"],
-    ["Beräknad körkostnad · förbrukat bränsle", "Estimated driving cost · consumed fuel"],
-    ["Uppskattad resekostnad · hela importen (inte faktisk utgift)", "Estimated trip cost · full import (not actual spend)"],
-    ["giltiga tankningar", "valid fuel-ups"], ["giltiga mätningar", "valid measurements"], ["Delperiod", "Partial period"],
-    ["Okänd månad", "Unknown month"], ["vald månad", "selected month"], ["Valt år i Årsöversikten", "Selected year in Annual overview"],
-    ["Summerat från Fuelios kategorier", "Summed from Fuelio categories"], ["Kort", "Card"], ["Frontend-version", "Frontend version"],
-    ["Resurs", "Resource"], ["Bränsle", "Fuel"], ["Rekord", "Records"]
-  ];
+  // Shared language assets are served by the integration, not copied into cards.
+  let translator = null;
+  let localeRequested = false;
+  const waitingCards = new Set();
   const localizeHtml = (html) => {
-    const language = String(UI_LANGUAGE).toLowerCase();
-    if (language.startsWith("sv")) {
-      return html
-        .replaceAll("Uncategorized", "Okategoriserat")
-        .replaceAll("Other categories", "Övriga kategorier");
-    }
-    return EN_REPLACEMENTS.reduce((out, [from, to]) => out.replaceAll(from, to), html);
+    if (translator) return translator.html(html);
+    return String(UI_LANGUAGE).toLowerCase().startsWith("sv")
+      ? html : html.replaceAll("Läser Fuelio …", "Loading Fuelio …");
+  };
+  const t = (key, fallback) => translator?.t(key, fallback) || fallback;
+  const ensureLocale = (card) => {
+    if (translator || typeof globalThis.fetch !== "function") return;
+    waitingCards.add(card);
+    if (localeRequested) return;
+    localeRequested = true;
+    import("/fuelio/fuelio-i18n.js?v=2026.12.0b1")
+      .then(({ loadTranslator }) => loadTranslator(UI_LANGUAGE))
+      .then((loaded) => {
+        translator = loaded;
+        for (const waiting of waitingCards) waiting._render();
+        waitingCards.clear();
+      })
+      .catch(() => { localeRequested = false; waitingCards.clear(); });
   };
   const style = `
     :host { display:block; container-type:inline-size; color:var(--primary-text-color,#202124); font:inherit; }
@@ -1104,6 +1067,7 @@ const ENTITY_SLUGS = Object.freeze({
     }
     _render() {
       if (!this.shadowRoot || !this._config) return;
+      ensureLocale(this);
       if (!this._hass) {
         this.shadowRoot.innerHTML = localizeHtml(`<style>${style}</style><ha-card><div class="shell">Läser Fuelio …</div></ha-card>`);
         return;
