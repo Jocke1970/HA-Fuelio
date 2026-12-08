@@ -1,8 +1,8 @@
-/* HA-Fuelio Card 2026.11.3b5 — current-tank range calibration and interactive SVG charts. */
+/* HA-Fuelio Card 2026.12.0b1 — current-tank range calibration and interactive SVG charts. */
 (() => {
   "use strict";
   const UI_LANGUAGE = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "sv-SE";
-  const CARD_VERSION = "2026.11.3b4";
+  const CARD_VERSION = "2026.12.0b1";
   const fmt = new Intl.NumberFormat(UI_LANGUAGE, { maximumFractionDigits: 2 });
   const money = new Intl.NumberFormat(UI_LANGUAGE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // Home Assistant derives entity IDs from display names, NOT description.key.
@@ -37,7 +37,7 @@ const ENTITY_SLUGS = Object.freeze({
   total_cost_per_km_year: "total_cost_per_logged_km_this_year",
   fuel_cost_per_km_all: "fuel_cost_per_logged_km_since_import_start",
   total_cost_per_km_all: "total_cost_per_logged_km_since_import_start",
-  monthly_cost_breakdown: "monthly_cost_breakdown",
+  monthly_cost_breakdown: "monthly_cost_breakdown", expense_details: "booked_expense_entries",
 });
   const valid = (state) => state && !["unknown", "unavailable", "none", "null", ""].includes(String(state.state).toLowerCase());
   const num = (state) => valid(state) && Number.isFinite(Number(state.state)) ? Number(state.state) : null;
@@ -211,6 +211,16 @@ const ENTITY_SLUGS = Object.freeze({
     .category-chart:hover { border-color:color-mix(in srgb,var(--primary-color,#03a9f4) 45%,var(--divider-color,#e2e4e8)); box-shadow:0 6px 16px #00000010; }
     .category-row { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--divider-color,#e2e4e8); font-size:.79rem; }
     .category-row:last-child { border:0; }
+    .expense-details { margin-top:12px; border:1px solid var(--divider-color,#e2e4e8); border-radius:14px; overflow:hidden; }
+    .expense-details>button { width:100%; border:0; background:var(--secondary-background-color,#f4f5f7); color:inherit; font:inherit; font-weight:800; padding:12px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .expense-details>button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-offset:-2px; }
+    .expense-details-content { padding:8px 12px 12px; }
+    .expense-item { display:grid; grid-template-columns:74px minmax(0,1fr) auto; gap:8px; padding:10px 0; align-items:start; border-bottom:1px solid var(--divider-color,#e2e4e8); font-size:.76rem; }
+    .expense-item:last-child { border-bottom:0; }
+    .expense-date,.expense-sub { color:var(--secondary-text-color,#68727d); font-size:.7rem; }
+    .expense-label { min-width:0; overflow-wrap:anywhere; }
+    .expense-amount { white-space:nowrap; font-variant-numeric:tabular-nums; font-weight:800; }
+    .expense-check { margin-top:10px; font-size:.72rem; color:var(--secondary-text-color,#68727d); }
     .category-row strong { white-space:nowrap; font-variant-numeric:tabular-nums; }
     .annual-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
     .annual-columns { display:grid; grid-template-columns:1fr; gap:14px; }
@@ -299,6 +309,7 @@ const ENTITY_SLUGS = Object.freeze({
       this._tripWeek = null;
       this._tripDay = null;
       this._tripGraphOpen = false;
+      this._expenseDetailsOpen = false;
       this._tripGraphMetric = "distance";
       this._overviewOpen = { odometer: false, fuel: false, booked: false, drivecost: false };
       this._chart = null;
@@ -342,6 +353,12 @@ const ENTITY_SLUGS = Object.freeze({
         const isClose = close?.dataset && Object.prototype.hasOwnProperty.call(close.dataset, "chartClose");
         if (isClose || event.target?.classList?.contains?.("chart-backdrop")) {
           this._chart = null;
+          this._render();
+          return;
+        }
+        const expenseToggle = event.target.closest?.("[data-expense-toggle]");
+        if (expenseToggle?.dataset && Object.prototype.hasOwnProperty.call(expenseToggle.dataset, "expenseToggle")) {
+          this._expenseDetailsOpen = !this._expenseDetailsOpen;
           this._render();
           return;
         }
@@ -525,7 +542,7 @@ const ENTITY_SLUGS = Object.freeze({
       this._hass = hass;
       if (!this._config) return;
       const sensorKeys = [
-        "monthly_cost_breakdown", "latest_odometer_km", "trip_count", "trip_distance_km", "trip_duration_hours",
+        "monthly_cost_breakdown", "expense_details", "latest_odometer_km", "trip_count", "trip_distance_km", "trip_duration_hours",
         "last_fuel_up_date", "last_fillup_date", "last_fuel_price", "last_reported_consumption", "fuel_count",
         "fuel_litres", "fuel_cost", "other_expenses", "total_actual_cost", "estimated_trip_cost", "last_trip_date",
         "fuel_count_month", "fuel_count_year", "fuel_cost_per_km_month", "total_cost_per_km_month",
@@ -1060,6 +1077,26 @@ const ENTITY_SLUGS = Object.freeze({
       const open = this._open[id];
       return `<section class="section section-${id}${open ? " is-open" : ""}"><button type="button" data-section="${id}" aria-expanded="${open}" aria-controls="panel-${id}"><span>${icon} ${esc(title)}</span><span class="section-chevron" aria-hidden="true">${open ? "⌃" : "⌄"}</span></button>${open ? `<div id="panel-${id}" class="body">${inner}</div>` : ""}</section>`;
     }
+    _expenseDetailPanel(selected) {
+      const month = selected?.month || "";
+      const attrs = this._state("expense_details")?.attributes;
+      const all = Array.isArray(attrs?.items) ? attrs.items : [];
+      const items = all.filter((item) => item?.date?.slice(0, 7) === month);
+      const totalCount = Number(attrs?.month_counts?.[month] ?? 0);
+      const complete = attrs && totalCount === items.length;
+      const amount = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      const expected = Number(selected?.other || 0);
+      const verified = complete && Math.abs(amount - expected) < 0.011;
+      const content = !attrs
+        ? '<div class="notice">Utgiftsdetaljer saknas. Uppdatera integrationen för att visa poster.</div>'
+        : !items.length && totalCount === 0
+          ? '<div class="notice">Inga bokförda övriga utgifter för vald månad.</div>'
+          : `${items.map((item) => `<div class="expense-item"><span class="expense-date">${esc(item.date)}</span><div class="expense-label"><strong>${esc(item.category || "Okategoriserat")}</strong>${item.title ? `<div class="expense-sub">${esc(item.title)}</div>` : ""}</div><span class="expense-amount">${esc(kroner(Number(item.amount)))}</span></div>`).join("")}
+            ${complete ? `<div class="expense-check">${verified ? "✓ " : "⚠ "}${esc(kroner(amount))} / ${esc(kroner(expected))} · ${verified ? "Avstämt mot månadssumman" : "Kontrollera differensen mot månadssumman"}</div>`
+            : `<div class="notice">Visar ${items.length} av ${totalCount} poster för månaden. Äldre poster kan saknas på grund av lagringsgränsen (${Number(attrs.limit) || 64} senaste).</div>`}
+          `;
+      return `<div class="expense-details"><button type="button" data-expense-toggle aria-expanded="${this._expenseDetailsOpen}"><span>🧾 Specificerade utgifter · ${esc(monthName(month))}</span><span aria-hidden="true">${this._expenseDetailsOpen ? "⌃" : "⌄"}</span></button>${this._expenseDetailsOpen ? `<div class="expense-details-content">${content}</div>` : ""}</div>`;
+    }
     _recordTile(key, title, unit) {
       const entry = this._state(key);
       const day = entry?.attributes?.recorded_on;
@@ -1228,6 +1265,7 @@ const ENTITY_SLUGS = Object.freeze({
         ${this._tile("🚙", "Loggade resor", decimal(selected?.trip_count, "st"))}
         ${this._tile("📏", "Genomsnitt/resa", decimal(selected?.average_trip_km, "km"), "Loggade reskilometer ÷ antal resor")}
       </div><div class="summary"><span><strong>Totalt sedan importstart</strong><br><span class="muted">Bränsle ${esc(kroner(this._value("fuel_cost")))} · Övrigt ${esc(kroner(this._value("other_expenses")))}</span></span><strong>${esc(kroner(this._value("total_actual_cost")))}</strong></div>
+      ${this._expenseDetailPanel(selected)}
       ${categories(selected?.categories, "Utgifter per kategori · vald månad")}
       ${categories(selectedYear?.categories, `Utgifter per kategori · år ${currentYear}`)}
       <div class="summary"><span>Uppskattad resekostnad · hela importen (inte faktisk utgift)</span><strong>${esc(kroner(this._value("estimated_trip_cost")))}</strong></div>
