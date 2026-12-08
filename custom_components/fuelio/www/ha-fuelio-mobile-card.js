@@ -1,9 +1,9 @@
-/* HA-Fuelio Mobile Card 2026.11.3b5 — compact Fuelio overview for phones. */
+/* HA-Fuelio Mobile Card 2026.12.0b1 — compact Fuelio overview for phones. */
 (() => {
   "use strict";
   const UI_LANGUAGE = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "sv-SE";
 
-  const CARD_VERSION = "2026.11.3b5";
+  const CARD_VERSION = "2026.12.0b1";
   const RESERVE_RANGE_KM = 75;
   const fmt = new Intl.NumberFormat(UI_LANGUAGE, { maximumFractionDigits: 2 });
   const money = new Intl.NumberFormat(UI_LANGUAGE, { minimumFractionDigits: 0, maximumFractionDigits: 0 });
@@ -39,32 +39,29 @@
     }).format(parsed);
   };
 
-  const EN_REPLACEMENTS = [
-    ["Kalibrera aktuell tank mot OBD. Bränsle kvar är primärt; räckvidd och snittförbrukning är valfria kontrollvärden.", "Calibrate the current tank against OBD. Fuel left is primary; range and average consumption are optional consistency checks."],
-    ["Bränsle kvar i liter", "Fuel left in litres"],
-    ["Bränsle kvar (L)", "Fuel left (L)"],
-    ["Räckvidd (km)", "Range (km)"],
-    ["OBD-snittförbrukning", "OBD average consumption"],
-    ["OBD-snitt (L/100 km)", "OBD avg (L/100 km)"],
-    ["Ange bränsle kvar eller räckvidd.", "Enter fuel left or range."],
-    ["Ange 0–500 L.", "Enter 0–500 L."],
-    ["Ange 0,1–100 L/100 km.", "Enter 0.1–100 L/100 km."],
-    ["Läser Fuelio …", "Loading Fuelio …"], ["RESERV", "RESERVE"], ["Sedan tankning", "Since fuel-up"],
-    ["Förbrukning", "Consumption"], ["Aktuell månad", "Current month"], ["Körsträcka", "Distance"],
-    ["Bränsle", "Fuel"], ["Övrigt", "Other"], ["Totalt", "Total"], ["Kostnad/km", "Cost/km"],
-    ["Bränsle/km", "Fuel/km"], ["Mer information", "More information"], ["Senaste tankning", "Latest fuel-up"],
-    ["Senaste literpris", "Latest fuel price"], ["Fuelio-förbrukning", "Fuelio consumption"],
-    ["Beräknad nästa tankning", "Estimated next fuel-up"], ["Dagar till teoretiskt tom", "Days to theoretical empty"],
-    ["Kalibrera mot bilens visade återstående räckvidd. Detta påverkar bara HA och återställs automatiskt vid nästa registrerade primärtankning.", "Calibrate against the vehicle's displayed remaining range. This only affects Home Assistant and resets automatically at the next registered primary-tank fill-up."],
-    ["Återstående räckvidd i kilometer", "Remaining range in kilometres"], ["Kalibrera", "Calibrate"],
-    ["Återställ automatisk", "Restore automatic"], ["Underlag", "Basis"], ["uppmätt", "measured"],
-    ["manuellt kalibrerad", "manually calibrated"], ["Estimerad tanknivå", "Estimated tank level"],
-    ["stigande", "rising"], ["fallande", "falling"], ["stabil", "stable"]
-  ];
+  // Shared language assets are served by the integration, not copied into cards.
+  let translator = null;
+  let localeRequested = false;
+  const waitingCards = new Set();
   const localizeHtml = (html) => {
-    const language = String(UI_LANGUAGE).toLowerCase();
-    if (language.startsWith("sv")) return html;
-    return EN_REPLACEMENTS.reduce((out, [from, to]) => out.replaceAll(from, to), html);
+    if (translator) return translator.html(html);
+    return String(UI_LANGUAGE).toLowerCase().startsWith("sv")
+      ? html : html.replaceAll("Läser Fuelio …", "Loading Fuelio …");
+  };
+  const t = (key, fallback) => translator?.t(key, fallback) || fallback;
+  const ensureLocale = (card) => {
+    if (translator || typeof globalThis.fetch !== "function") return;
+    waitingCards.add(card);
+    if (localeRequested) return;
+    localeRequested = true;
+    import("/fuelio/fuelio-i18n.js?v=2026.12.0b1")
+      .then(({ loadTranslator }) => loadTranslator(UI_LANGUAGE))
+      .then((loaded) => {
+        translator = loaded;
+        for (const waiting of waitingCards) waiting._render();
+        waitingCards.clear();
+      })
+      .catch(() => { localeRequested = false; waitingCards.clear(); });
   };
   const style = `
     :host { display:block; color:var(--primary-text-color,#202124); font:inherit; }
@@ -272,6 +269,7 @@
 
     _render() {
       if (!this.shadowRoot || !this._config) return;
+      ensureLocale(this);
       if (!this._hass) {
         this.shadowRoot.innerHTML = localizeHtml(`<style>${style}</style><ha-card><div class="shell">Läser Fuelio …</div></ha-card>`);
         return;
