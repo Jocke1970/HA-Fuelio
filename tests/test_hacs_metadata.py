@@ -63,7 +63,7 @@ class HacsMetadataTests(unittest.TestCase):
         self.assertIn("services", en)
         self.assertIn("calibrate_range", en["services"])
         self.assertIn("calibrate_fuel_left", en["services"])
-        self.assertEqual(len(en["entity"]["sensor"]), 42)
+        self.assertEqual(len(en["entity"]["sensor"]), 43)
 
         sensor_text = (component / "sensor.py").read_text(encoding="utf-8")
         self.assertEqual(sensor_text.count("translation_key="), 43)
