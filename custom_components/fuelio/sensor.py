@@ -67,6 +67,7 @@ DESCRIPTIONS: tuple[FuelioSensorDescription, ...] = (
     FuelioSensorDescription(key="consumption_max_all", translation_key="consumption_max_all", native_unit_of_measurement="L/100km", icon="mdi:arrow-up"),
     # This entity's attributes contain aggregate-only YYYY-MM totals, max 120 months.
     FuelioSensorDescription(key="monthly_cost_breakdown", translation_key="monthly_cost_breakdown", native_unit_of_measurement="SEK", device_class=SensorDeviceClass.MONETARY, icon="mdi:calendar-month"),
+    FuelioSensorDescription(key="expense_details", translation_key="expense_details", icon="mdi:receipt-text"),
 )
 
 
@@ -94,6 +95,8 @@ class FuelioSensor(CoordinatorEntity[FuelioCoordinator], SensorEntity):
     @property
     def native_value(self):
         """Read one summary; no source rows leave the parser."""
+        if self.entity_description.key == "expense_details":
+            return len(self.coordinator.data.expense_details)
         if self.entity_description.key == "monthly_cost_breakdown":
             return round(self.coordinator.data.monthly_fuel_cost + self.coordinator.data.monthly_other_expenses, 2)
         return getattr(self.coordinator.data, self.entity_description.key)
@@ -103,6 +106,13 @@ class FuelioSensor(CoordinatorEntity[FuelioCoordinator], SensorEntity):
         """Expose dates for records or a capped, identifier-free monthly summary."""
         key = self.entity_description.key
         snapshot = self.coordinator.data
+        if key == "expense_details":
+            return {
+                "items": list(snapshot.expense_details),
+                "month_counts": dict(snapshot.expense_month_counts),
+                "limit": 64,
+                "truncated": sum(snapshot.expense_month_counts.values()) > len(snapshot.expense_details),
+            }
         if key == "monthly_cost_breakdown":
             return {
                 "months": list(snapshot.monthly_cost_history),
