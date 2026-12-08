@@ -64,8 +64,8 @@ class CostAnalyticsTests(unittest.TestCase):
 
     def test_individual_expenses_are_booked_only_and_bounded(self):
         csv = self.fixture().replace(
-            "Date,Cost,isTemplate,isIncome,CostTypeID\\r\\n",
-            "Date,Cost,isTemplate,isIncome,CostTypeID,CostTitle,Notes\\r\\n",
+            "Date,Cost,isTemplate,isIncome,CostTypeID\r\n",
+            "Date,Cost,isTemplate,isIncome,CostTypeID,CostTitle,Notes\r\n",
             1,
         )
         # The 25th is a future expense, and templates/income are excluded.
@@ -85,8 +85,8 @@ class CostAnalyticsTests(unittest.TestCase):
         import csv as csv_lib
         data = self.fixture()
         # Insert many additional synthetic, dated expense rows before the TripLog section.
-        addition = "".join(f"2026-09-14 12:00,1,0,0,7\\r\\n" for _ in range(90))
-        data = data.replace("## TripLog\\r\\n", addition + "## TripLog\\r\\n", 1)
+        addition = "".join(f"2026-09-14 12:00,1,0,0,7\r\n" for _ in range(90))
+        data = data.replace("## TripLog\r\n", addition + "## TripLog\r\n", 1)
         result = parser.parse_backup(data, today=date(2026, 9, 21))
         self.assertEqual(len(result.expense_details), 64)
         self.assertEqual(result.expense_month_counts["2026-09"], 91)
