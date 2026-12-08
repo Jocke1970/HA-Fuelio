@@ -63,11 +63,7 @@ class CostAnalyticsTests(unittest.TestCase):
         self.assertNotIn("CostTypeID", repr(result))
 
     def test_individual_expenses_are_booked_only_and_bounded(self):
-        csv = self.fixture().replace(
-            "Date,Cost,isTemplate,isIncome,CostTypeID\r\n",
-            "Date,Cost,isTemplate,isIncome,CostTypeID,CostTitle,Notes\r\n",
-            1,
-        )
+        csv = self.fixture()
         # The 25th is a future expense, and templates/income are excluded.
         result = parser.parse_backup(csv, today=date(2026, 9, 21))
         self.assertEqual(len(result.expense_details), 1)
