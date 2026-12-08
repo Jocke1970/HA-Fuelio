@@ -62,6 +62,32 @@ class CostAnalyticsTests(unittest.TestCase):
         self.assertEqual(list(result.all_cost_categories), [{"name": "Parkering", "amount": 200}])
         self.assertNotIn("CostTypeID", repr(result))
 
+    def test_individual_expenses_are_booked_only_and_bounded(self):
+        csv = self.fixture()
+        # The 25th is a future expense, and templates/income are excluded.
+        result = parser.parse_backup(csv, today=date(2026, 9, 21))
+        self.assertEqual(len(result.expense_details), 1)
+        item = result.expense_details[0]
+        self.assertEqual(item["date"], "2026-09-15")
+        self.assertEqual(item["category"], "Parkering")
+        self.assertEqual(item["amount"], 200)
+        self.assertNotIn("Notes", item)
+        self.assertNotIn("CostTypeID", item)
+        self.assertEqual(result.expense_month_counts["2026-09"], 1)
+        self.assertEqual(result.monthly_other_expenses, 200)
+
+    def test_expense_detail_cap_does_not_change_accounting(self):
+        from io import StringIO
+        import csv as csv_lib
+        data = self.fixture()
+        # Insert many additional synthetic, dated expense rows before the TripLog section.
+        addition = "".join(f"2026-09-14 12:00,1,0,0,7\r\n" for _ in range(90))
+        data = data.replace("## TripLog\r\n", addition + "## TripLog\r\n", 1)
+        result = parser.parse_backup(data, today=date(2026, 9, 21))
+        self.assertEqual(len(result.expense_details), 64)
+        self.assertEqual(result.expense_month_counts["2026-09"], 91)
+        self.assertEqual(result.monthly_other_expenses, 290)
+
     def test_changed_fuel_price_updates_ratios_without_cached_value(self):
         original = parser.parse_backup(self.fixture(), today=date(2026, 9, 21))
         changed = parser.parse_backup(self.fixture().replace("2026-09-10 11:00,1000,50,1000,20,6", "2026-09-10 11:00,1000,50,1200,20,6"), today=date(2026, 9, 21))

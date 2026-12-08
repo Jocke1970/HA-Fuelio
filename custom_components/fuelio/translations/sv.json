@@ -156,6 +156,9 @@
       },
       "monthly_cost_breakdown": {
         "name": "Månatlig kostnadsöversikt"
+      },
+      "expense_details": {
+        "name": "Bokförda utgiftsposter"
       }
     }
   },

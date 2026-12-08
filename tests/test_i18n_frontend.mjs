@@ -37,4 +37,20 @@ mobile.setConfig({ entity: "sensor.test_monthly_cost_breakdown", title: "Fuelio"
 assert.match(mobile.shadowRoot.innerHTML, /Loading Fuelio/);
 assert.doesNotMatch(mobile.shadowRoot.innerHTML, /Läser Fuelio/);
 
+const en = JSON.parse(readFileSync("custom_components/fuelio/www/i18n/en.json", "utf8"));
+const sv = JSON.parse(readFileSync("custom_components/fuelio/www/i18n/sv.json", "utf8"));
+assert.deepEqual(Object.keys(en.strings).sort(), Object.keys(sv.strings).sort());
+assert.ok(Object.keys(en.strings).length > 120, "desktop and mobile keys have been migrated");
+const helper = readFileSync("custom_components/fuelio/www/fuelio-i18n.js", "utf8");
+const { createTranslator } = await import("data:text/javascript;charset=utf-8," + encodeURIComponent(helper));
+const translator = createTranslator(sv, en, "en-US");
+assert.equal(translator.t("expenses.details"), "Itemized expenses");
+assert.equal(translator.html("<div>Årsöversikt · Mätarställning</div>"), "<div>Annual overview · Odometer</div>");
+assert.equal(createTranslator(sv, en, "sv-SE").t("expenses.details"), "Specificerade utgifter");
+assert.equal(createTranslator(sv, en, "fr-FR").t("expenses.details"), "Itemized expenses");
+for (const path of ["custom_components/fuelio/www/ha-fuelio-card.js", "custom_components/fuelio/www/ha-fuelio-mobile-card.js"]) {
+  const script = readFileSync(path, "utf8");
+  assert.doesNotMatch(script, /EN_REPLACEMENTS/);
+  assert.match(script, /fuelio-i18n\.js/);
+}
 console.log("PASS: English locale is applied to both Fuelio cards");

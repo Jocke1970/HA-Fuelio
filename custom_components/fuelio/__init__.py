@@ -44,6 +44,8 @@ FRONTEND_URL = "/fuelio/ha-fuelio-card.js"
 FRONTEND_FILE = Path(__file__).parent / "www" / "ha-fuelio-card.js"
 MOBILE_FRONTEND_URL = "/fuelio/ha-fuelio-mobile-card.js"
 MOBILE_FRONTEND_FILE = Path(__file__).parent / "www" / "ha-fuelio-mobile-card.js"
+I18N_MODULE = Path(__file__).parent / "www" / "fuelio-i18n.js"
+I18N_DIR = Path(__file__).parent / "www" / "i18n"
 FRONTEND_REGISTERED = "_frontend_registered"
 SERVICES_REGISTERED = "_services_registered"
 CALIBRATION_STORE_VERSION = 1
@@ -262,6 +264,9 @@ async def _async_register_frontend(hass: HomeAssistant) -> None:
         [
             StaticPathConfig(FRONTEND_URL, str(FRONTEND_FILE), cache_headers=False),
             StaticPathConfig(MOBILE_FRONTEND_URL, str(MOBILE_FRONTEND_FILE), cache_headers=False),
+            StaticPathConfig("/fuelio/fuelio-i18n.js", str(I18N_MODULE), cache_headers=False),
+            StaticPathConfig("/fuelio/i18n/en.json", str(I18N_DIR / "en.json"), cache_headers=False),
+            StaticPathConfig("/fuelio/i18n/sv.json", str(I18N_DIR / "sv.json"), cache_headers=False),
         ]
     )
     domain_data[FRONTEND_REGISTERED] = True

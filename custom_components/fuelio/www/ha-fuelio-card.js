@@ -1,8 +1,8 @@
-/* HA-Fuelio Card 2026.11.3b5 — current-tank range calibration and interactive SVG charts. */
+/* HA-Fuelio Card 2026.12.0b1 — current-tank range calibration and interactive SVG charts. */
 (() => {
   "use strict";
   const UI_LANGUAGE = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "sv-SE";
-  const CARD_VERSION = "2026.11.3b4";
+  const CARD_VERSION = "2026.12.0b1";
   const fmt = new Intl.NumberFormat(UI_LANGUAGE, { maximumFractionDigits: 2 });
   const money = new Intl.NumberFormat(UI_LANGUAGE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // Home Assistant derives entity IDs from display names, NOT description.key.
@@ -37,7 +37,7 @@ const ENTITY_SLUGS = Object.freeze({
   total_cost_per_km_year: "total_cost_per_logged_km_this_year",
   fuel_cost_per_km_all: "fuel_cost_per_logged_km_since_import_start",
   total_cost_per_km_all: "total_cost_per_logged_km_since_import_start",
-  monthly_cost_breakdown: "monthly_cost_breakdown",
+  monthly_cost_breakdown: "monthly_cost_breakdown", expense_details: "booked_expense_entries",
 });
   const valid = (state) => state && !["unknown", "unavailable", "none", "null", ""].includes(String(state.state).toLowerCase());
   const num = (state) => valid(state) && Number.isFinite(Number(state.state)) ? Number(state.state) : null;
@@ -55,66 +55,29 @@ const ENTITY_SLUGS = Object.freeze({
   const monthName = (key) => /^\d{4}-(0[1-9]|1[0-2])$/.test(key)
     ? new Intl.DateTimeFormat(UI_LANGUAGE, { month: "long", year: "numeric", timeZone: "UTC" }).format(new Date(`${key}-01T12:00:00Z`))
     : "Okänd månad";
-  const EN_REPLACEMENTS = [
-    ["Kalibrera aktuell tank", "Calibrate current tank"],
-    ["Ange bilens/OBD-källans aktuella bränslemängd. Räckvidd och snittförbrukning är valfria kontrollvärden. Lämna bränsle kvar tomt om du vill använda den äldre kalibreringen enbart mot räckvidd.", "Enter the current fuel amount reported by the vehicle/OBD source. Range and average consumption are optional consistency checks. Leave fuel left blank to use the legacy range-only calibration."],
-    ["OBD-snittförbrukning", "OBD average consumption"],
-    ["(valfri)", "(optional)"],
-    ["Ange bränsle kvar eller räckvidd.", "Enter fuel left or range."],
-    ["Ange bränsle kvar mellan 0 och 500 L.", "Enter fuel left between 0 and 500 L."],
-    ["Ange OBD-snitt mellan 0,1 och 100 L/100 km.", "Enter OBD average consumption between 0.1 and 100 L/100 km."],
-    ["Automatiskt Fuelio-underlag", "Automatic Fuelio basis"],
-    ["Läser Fuelio …", "Loading Fuelio …"], ["Data tillgänglig", "Data available"], ["Data saknas", "Data unavailable"],
-    ["ZIP uppdaterad", "ZIP updated"], ["Senaste resa", "Latest trip"], ["Tank & räckvidd", "Tank & range"],
-    ["Bränsle kvar", "Fuel remaining"], ["Teoretisk räckvidd", "Theoretical range"], ["Sedan senaste tankning", "Since last fuel-up"],
-    ["Nästa tankning", "Next fuel-up"], ["Tillfälligt förbrukningsunderlag", "Temporary consumption basis"],
-    ["Mätarställning", "Odometer"], ["Drivmedel", "Fuel"], ["Bokförda utgifter", "Booked expenses"],
-    ["Körkostnad", "Driving cost"], ["Aktuell", "Current"], ["Denna månad", "This month"],
-    ["Innevarande år", "Current year"], ["Sedan importstart", "Since import start"], ["Löpande snitt", "Running average"],
-    ["Tankat denna månad", "Fuelled this month"], ["Tankat i år", "Fuelled this year"], ["Bränsle · månad", "Fuel · month"],
-    ["Övrigt · månad", "Other · month"], ["Bränsle · år", "Fuel · year"], ["Övrigt · år", "Other · year"],
-    ["Beräknat bränsle · månad", "Estimated fuel · month"], ["Beräknat bränsle · år", "Estimated fuel · year"],
-    ["Årsöversikt", "Annual overview"], ["Resestatistik", "Trip statistics"], ["Kostnader", "Costs"],
-    ["Pris- & förbrukningsrekord", "Price & consumption records"], ["Service & underhåll", "Service & maintenance"],
-    ["Versionsinformation", "Version information"], ["Visa år", "Select year"], ["Visa månad", "Select month"],
-    ["Årsrapport", "Annual report"], ["Månadsstatistik", "Monthly statistics"], ["Nivå", "Level"],
-    ["Månad", "Month"], ["Vecka", "Week"], ["Dag", "Day"], ["Antal resor", "Trip count"],
-    ["Körtid", "Travel time"], ["Snitt per resa", "Average per trip"], ["Snitt/resa", "Avg/trip"],
-    ["TripDist vs ODO-sträcka", "TripDist vs ODO distance"], ["ODO-sträcka", "ODO distance"], ["Graf", "Chart"],
-    ["Ingen resestatistik för vald period.", "No trip statistics for the selected period."],
-    ["Ingen underliggande resedata för vald period.", "No underlying trip data for the selected period."],
-    ["Ingen månadsdata för valt år.", "No monthly data for the selected year."],
-    ["Inga kategoriserade utgifter för perioden.", "No categorized expenses for this period."],
-    ["Inga kategoriserade utgifter för valt år.", "No categorized expenses for the selected year."],
-    ["Rullande 3-perioders medel", "Rolling 3-period average"], ["Kalibrera teoretisk räckvidd", "Calibrate theoretical range"],
-    ["Bilens räckvidd just nu", "Vehicle range now"], ["Kalibrera", "Calibrate"], ["Återställ automatisk", "Restore automatic"],
-    ["Senaste tankning", "Latest fuel-up"], ["Senaste literpris", "Latest fuel price"], ["Rapporterad förbrukning", "Reported consumption"],
-    ["Beräknad förbrukning", "Estimated consumption"], ["Bränslekostnad", "Fuel cost"], ["Övriga utgifter", "Other expenses"],
-    ["Total kostnad", "Total cost"], ["Körsträcka", "Distance"], ["Bränsle/km", "Fuel/km"], ["Totalt/km", "Total/km"],
-    ["Antal tankningar", "Fuel-ups"], ["Literpris · kalenderåret", "Fuel price · calendar year"],
-    ["Rapporterad förbrukning · kalenderåret", "Reported consumption · calendar year"],
-    ["Rapporterad förbrukning · sedan importstart", "Reported consumption · since import start"],
-    ["Lägsta", "Lowest"], ["Högsta", "Highest"], ["Senaste ZIP-uppdatering", "Latest ZIP update"],
-    ["Stäng graf", "Close chart"], ["Grafen är inte tillgänglig ännu.", "The chart is not available yet."],
-    ["Dag är bottennivån. Graf per enskild resa kräver en separat resedatamodell och visas därför inte här.", "Day is the terminal level. Per-trip charts require a separate trip data model and are not shown here."],
-    ["TripDist och ODO är två separata mätningar.", "TripDist and ODO are separate measurements."],
-    ["TripDist kommer från Fuelios loggade/GPS-baserade körsträcka; ODO-sträcka räknas från tillgängliga mätarställnings-checkpoints.", "TripDist comes from Fuelio's logged/GPS-based distance; ODO distance is calculated from available odometer checkpoints."],
-    ["Bokförda utgifter per avläst ODO-kilometer", "Booked expenses per observed ODO kilometre"],
-    ["Beräknad körkostnad · förbrukat bränsle", "Estimated driving cost · consumed fuel"],
-    ["Uppskattad resekostnad · hela importen (inte faktisk utgift)", "Estimated trip cost · full import (not actual spend)"],
-    ["giltiga tankningar", "valid fuel-ups"], ["giltiga mätningar", "valid measurements"], ["Delperiod", "Partial period"],
-    ["Okänd månad", "Unknown month"], ["vald månad", "selected month"], ["Valt år i Årsöversikten", "Selected year in Annual overview"],
-    ["Summerat från Fuelios kategorier", "Summed from Fuelio categories"], ["Kort", "Card"], ["Frontend-version", "Frontend version"],
-    ["Resurs", "Resource"], ["Bränsle", "Fuel"], ["Rekord", "Records"]
-  ];
+  // Shared language assets are served by the integration, not copied into cards.
+  let translator = null;
+  let localeRequested = false;
+  const waitingCards = new Set();
   const localizeHtml = (html) => {
-    const language = String(UI_LANGUAGE).toLowerCase();
-    if (language.startsWith("sv")) {
-      return html
-        .replaceAll("Uncategorized", "Okategoriserat")
-        .replaceAll("Other categories", "Övriga kategorier");
-    }
-    return EN_REPLACEMENTS.reduce((out, [from, to]) => out.replaceAll(from, to), html);
+    if (translator) return translator.html(html);
+    return String(UI_LANGUAGE).toLowerCase().startsWith("sv")
+      ? html : html.replaceAll("Läser Fuelio …", "Loading Fuelio …");
+  };
+  const t = (key, fallback) => translator?.t(key, fallback) || fallback;
+  const ensureLocale = (card) => {
+    if (translator || typeof globalThis.fetch !== "function") return;
+    waitingCards.add(card);
+    if (localeRequested) return;
+    localeRequested = true;
+    import("/fuelio/fuelio-i18n.js?v=2026.12.0b1")
+      .then(({ loadTranslator }) => loadTranslator(UI_LANGUAGE))
+      .then((loaded) => {
+        translator = loaded;
+        for (const waiting of waitingCards) waiting._render();
+        waitingCards.clear();
+      })
+      .catch(() => { localeRequested = false; waitingCards.clear(); });
   };
   const style = `
     :host { display:block; container-type:inline-size; color:var(--primary-text-color,#202124); font:inherit; }
@@ -211,6 +174,16 @@ const ENTITY_SLUGS = Object.freeze({
     .category-chart:hover { border-color:color-mix(in srgb,var(--primary-color,#03a9f4) 45%,var(--divider-color,#e2e4e8)); box-shadow:0 6px 16px #00000010; }
     .category-row { display:flex; justify-content:space-between; gap:12px; padding:8px 0; border-bottom:1px solid var(--divider-color,#e2e4e8); font-size:.79rem; }
     .category-row:last-child { border:0; }
+    .expense-details { margin-top:12px; border:1px solid var(--divider-color,#e2e4e8); border-radius:14px; overflow:hidden; }
+    .expense-details>button { width:100%; border:0; background:var(--secondary-background-color,#f4f5f7); color:inherit; font:inherit; font-weight:800; padding:12px; cursor:pointer; display:flex; justify-content:space-between; align-items:center; gap:8px; }
+    .expense-details>button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-offset:-2px; }
+    .expense-details-content { padding:8px 12px 12px; }
+    .expense-item { display:grid; grid-template-columns:74px minmax(0,1fr) auto; gap:8px; padding:10px 0; align-items:start; border-bottom:1px solid var(--divider-color,#e2e4e8); font-size:.76rem; }
+    .expense-item:last-child { border-bottom:0; }
+    .expense-date,.expense-sub { color:var(--secondary-text-color,#68727d); font-size:.7rem; }
+    .expense-label { min-width:0; overflow-wrap:anywhere; }
+    .expense-amount { white-space:nowrap; font-variant-numeric:tabular-nums; font-weight:800; }
+    .expense-check { margin-top:10px; font-size:.72rem; color:var(--secondary-text-color,#68727d); }
     .category-row strong { white-space:nowrap; font-variant-numeric:tabular-nums; }
     .annual-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; }
     .annual-columns { display:grid; grid-template-columns:1fr; gap:14px; }
@@ -299,6 +272,7 @@ const ENTITY_SLUGS = Object.freeze({
       this._tripWeek = null;
       this._tripDay = null;
       this._tripGraphOpen = false;
+      this._expenseDetailsOpen = false;
       this._tripGraphMetric = "distance";
       this._overviewOpen = { odometer: false, fuel: false, booked: false, drivecost: false };
       this._chart = null;
@@ -342,6 +316,12 @@ const ENTITY_SLUGS = Object.freeze({
         const isClose = close?.dataset && Object.prototype.hasOwnProperty.call(close.dataset, "chartClose");
         if (isClose || event.target?.classList?.contains?.("chart-backdrop")) {
           this._chart = null;
+          this._render();
+          return;
+        }
+        const expenseToggle = event.target.closest?.("[data-expense-toggle]");
+        if (expenseToggle?.dataset && Object.prototype.hasOwnProperty.call(expenseToggle.dataset, "expenseToggle")) {
+          this._expenseDetailsOpen = !this._expenseDetailsOpen;
           this._render();
           return;
         }
@@ -525,7 +505,7 @@ const ENTITY_SLUGS = Object.freeze({
       this._hass = hass;
       if (!this._config) return;
       const sensorKeys = [
-        "monthly_cost_breakdown", "latest_odometer_km", "trip_count", "trip_distance_km", "trip_duration_hours",
+        "monthly_cost_breakdown", "expense_details", "latest_odometer_km", "trip_count", "trip_distance_km", "trip_duration_hours",
         "last_fuel_up_date", "last_fillup_date", "last_fuel_price", "last_reported_consumption", "fuel_count",
         "fuel_litres", "fuel_cost", "other_expenses", "total_actual_cost", "estimated_trip_cost", "last_trip_date",
         "fuel_count_month", "fuel_count_year", "fuel_cost_per_km_month", "total_cost_per_km_month",
@@ -1060,6 +1040,26 @@ const ENTITY_SLUGS = Object.freeze({
       const open = this._open[id];
       return `<section class="section section-${id}${open ? " is-open" : ""}"><button type="button" data-section="${id}" aria-expanded="${open}" aria-controls="panel-${id}"><span>${icon} ${esc(title)}</span><span class="section-chevron" aria-hidden="true">${open ? "⌃" : "⌄"}</span></button>${open ? `<div id="panel-${id}" class="body">${inner}</div>` : ""}</section>`;
     }
+    _expenseDetailPanel(selected) {
+      const month = selected?.month || "";
+      const attrs = this._state("expense_details")?.attributes;
+      const all = Array.isArray(attrs?.items) ? attrs.items : [];
+      const items = all.filter((item) => item?.date?.slice(0, 7) === month);
+      const totalCount = Number(attrs?.month_counts?.[month] ?? 0);
+      const complete = attrs && totalCount === items.length;
+      const amount = items.reduce((sum, item) => sum + Number(item.amount || 0), 0);
+      const expected = Number(selected?.other || 0);
+      const verified = complete && Math.abs(amount - expected) < 0.011;
+      const content = !attrs
+        ? `<div class="notice">${esc(t("expenses.missing", "Utgiftsdetaljer saknas. Uppdatera integrationen för att visa poster."))}</div>`
+        : !items.length && totalCount === 0
+          ? `<div class="notice">${esc(t("expenses.empty", "Inga bokförda övriga utgifter för vald månad."))}</div>`
+          : `${items.map((item) => `<div class="expense-item"><span class="expense-date">${esc(item.date)}</span><div class="expense-label"><strong>${esc(item.category || t("expenses.uncategorized", "Okategoriserat"))}</strong>${item.title ? `<div class="expense-sub">${esc(item.title)}</div>` : ""}</div><span class="expense-amount">${esc(kroner(Number(item.amount)))}</span></div>`).join("")}
+            ${complete ? `<div class="expense-check">${verified ? "✓ " : "⚠ "}${esc(kroner(amount))} / ${esc(kroner(expected))} · ${esc(verified ? t("expenses.reconciled", "Avstämt mot månadssumman") : t("expenses.mismatch", "Kontrollera differensen mot månadssumman"))}</div>`
+            : `<div class="notice">${esc(t("expenses.displayed", "Visar"))} ${items.length} ${esc(t("expenses.of", "av"))} ${totalCount} ${esc(t("expenses.items", "poster för månaden. Äldre poster kan saknas på grund av lagringsgränsen"))} (${Number(attrs.limit) || 64} ${esc(t("expenses.latest", "senaste"))}).</div>`}
+          `;
+      return `<div class="expense-details"><button type="button" data-expense-toggle aria-expanded="${this._expenseDetailsOpen}"><span>🧾 ${esc(t("expenses.details", "Specificerade utgifter"))} · ${esc(monthName(month))}</span><span aria-hidden="true">${this._expenseDetailsOpen ? "⌃" : "⌄"}</span></button>${this._expenseDetailsOpen ? `<div class="expense-details-content">${content}</div>` : ""}</div>`;
+    }
     _recordTile(key, title, unit) {
       const entry = this._state(key);
       const day = entry?.attributes?.recorded_on;
@@ -1067,6 +1067,7 @@ const ENTITY_SLUGS = Object.freeze({
     }
     _render() {
       if (!this.shadowRoot || !this._config) return;
+      ensureLocale(this);
       if (!this._hass) {
         this.shadowRoot.innerHTML = localizeHtml(`<style>${style}</style><ha-card><div class="shell">Läser Fuelio …</div></ha-card>`);
         return;
@@ -1228,6 +1229,7 @@ const ENTITY_SLUGS = Object.freeze({
         ${this._tile("🚙", "Loggade resor", decimal(selected?.trip_count, "st"))}
         ${this._tile("📏", "Genomsnitt/resa", decimal(selected?.average_trip_km, "km"), "Loggade reskilometer ÷ antal resor")}
       </div><div class="summary"><span><strong>Totalt sedan importstart</strong><br><span class="muted">Bränsle ${esc(kroner(this._value("fuel_cost")))} · Övrigt ${esc(kroner(this._value("other_expenses")))}</span></span><strong>${esc(kroner(this._value("total_actual_cost")))}</strong></div>
+      ${this._expenseDetailPanel(selected)}
       ${categories(selected?.categories, "Utgifter per kategori · vald månad")}
       ${categories(selectedYear?.categories, `Utgifter per kategori · år ${currentYear}`)}
       <div class="summary"><span>Uppskattad resekostnad · hela importen (inte faktisk utgift)</span><strong>${esc(kroner(this._value("estimated_trip_cost")))}</strong></div>

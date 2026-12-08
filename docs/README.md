@@ -1,10 +1,10 @@
 # HA-Fuelio developer documentation
 
-**Current test prerelease: `2026.11.3b5` on `beta`; stable `2026.11.2` remains on `main`.** Read the [root README](../README.md) first for current installation, available features and limitations.
+**Current beta candidate: `2026.12.0b1` via `dev → beta`; stable `2026.11.2` remains on `main`.** Read the [root README](../README.md) first for current installation, available features and limitations.
 
 ## Current documentation
 
-`2026.11.3b5` is the **accepted/frozen desktop layout**: six always-visible KPIs, the full-width Tank & range panel, then a single responsive two-column grid with 11 expandable sections. Collapsed sections show icon and title only; the opened section spans both columns and hides its original row partner until closed. Only one section is open at a time. Version information is always the final full-width tile. Narrow cards use one column. The independent mobile card is unchanged.
+`2026.11.3b5` introduced the **accepted/frozen desktop layout**: six always-visible KPIs, the full-width Tank & range panel, then a single responsive two-column grid with 11 expandable sections. Collapsed sections show icon and title only; the opened section spans both columns and hides its original row partner until closed. Only one section is open at a time. Version information is always the final full-width tile. Narrow cards use one column. The independent mobile card is unchanged.
 
 `2026.11.2` adds OBD fuel-left calibration with optional range/average-consumption consistency checks while retaining legacy range-only calibration.
 
@@ -21,6 +21,8 @@
 
 - [Beta.6 test plan](../ANALYTICS_TEST_PLAN.md) and [beta.6 status](beta6-status.md): retained as historical checkpoints; beta.6's logged-trip-distance ratio is superseded by ODO distance in beta.7 and later.
 - [Beta.7 ODO test plan](../ODOMETER_BETA7_TEST_PLAN.md): useful historical algorithm tests, not the current beta.8 checklist.
+
+**2026.12.0b1 scope:** An independent selected-month expense detail expander inside Costs and shared externally served frontend language catalogs (English/Swedish). The 11-section outer layout remains frozen. The added expense-detail sensor holds at most 64 recent booked entries, reports counts by month and clearly marks months with incomplete detail coverage.
 
 **UI freeze:** changes to the 11-section layout require an explicit new design decision; bug fixes and data correctness work remain allowed. The screenshots used for acceptance are not stored in this public repository. 
 
