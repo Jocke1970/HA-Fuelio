@@ -17,6 +17,7 @@ MAX_ZIP_BYTES = 32 * 1024 * 1024
 MAX_CSV_BYTES = 64 * 1024 * 1024
 MAX_ROWS = 100_000
 MAX_MONTHS_IN_ATTRIBUTES = 120  # Bound recorder/state attribute size; newest ten years.
+MAX_EXPENSE_DETAIL_ROWS = 64  # Separate bounded sensor, newest booked expenses only.
 MAX_CALENDAR_COST_EVENTS = 256  # Bound local read-only cost-calendar data.
 MAX_CALENDAR_TRIP_EVENTS = 256  # Bound local read-only trip-calendar data.
 MAX_TRIP_STATS_DAYS = 400
@@ -98,6 +99,8 @@ class FuelioSnapshot:
     last_app_sync: datetime | None
     fuel_forecast: dict
     upcoming_calendar_events: tuple[dict, ...]
+    expense_details: tuple[dict, ...]
+    expense_month_counts: dict[str, int]
     trip_statistics: dict
 
 
@@ -595,6 +598,8 @@ def parse_backup(text: str, *, today: date | None = None) -> FuelioSnapshot:
         label = " ".join(category.get("Name", "").split())[:64]
         category_names[identifier] = label or "Uncategorized"
     expense_categories_by_month: dict[str, dict[str, Decimal]] = {}
+    booked_expense_rows: list[dict] = []
+    expense_month_counts: dict[str, int] = {}
     expense_count = 0
     expenses = Decimal(0)
     month_expenses = Decimal(0)
@@ -633,6 +638,16 @@ def parse_backup(text: str, *, today: date | None = None) -> FuelioSnapshot:
             upcoming += 1
             continue
         expenses += amount
+        # A separate, capped projection for the selected-month detail expander.
+        # Avoid IDs, route data, raw rows and free-form notes in HA state.
+        month_key = day.strftime("%Y-%m")
+        expense_month_counts[month_key] = expense_month_counts.get(month_key, 0) + 1
+        booked_expense_rows.append({
+            "date": day.isoformat(),
+            "category": label,
+            "amount": round(float(amount), 2),
+            "title": " ".join((record.get("CostTitle") or record.get("Title") or "").split())[:72],
+        })
         bucket(day)["other"] += amount
         month_key = day.strftime("%Y-%m")
         categories = expense_categories_by_month.setdefault(month_key, {})
@@ -640,6 +655,8 @@ def parse_backup(text: str, *, today: date | None = None) -> FuelioSnapshot:
         if (day.year, day.month) == (today.year, today.month):
             month_expenses += amount
 
+    booked_expense_rows.sort(key=lambda row: (row["date"], row["category"], row["amount"]), reverse=True)
+    booked_expense_rows = booked_expense_rows[:MAX_EXPENSE_DETAIL_ROWS]
     calendar_events.sort(key=lambda item: (item["date"], item["category"], item["amount"]))
     calendar_events = calendar_events[:MAX_CALENDAR_COST_EVENTS]
     # Retain the most recent trip events, then return one chronological mixed
@@ -1150,6 +1167,8 @@ def parse_backup(text: str, *, today: date | None = None) -> FuelioSnapshot:
         last_app_sync=None,
         fuel_forecast=forecast_meta,
         upcoming_calendar_events=tuple(calendar_events),
+        expense_details=tuple(booked_expense_rows),
+        expense_month_counts=expense_month_counts,
         trip_statistics=trip_statistics,
     )
 
