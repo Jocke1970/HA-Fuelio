@@ -1,3 +1,10 @@
+# HA-Fuelio 2026.12.0b2 🔧
+
+- Fix selected-month itemized expenses for Swedish Home Assistant installations whose new sensor is named `sensor.*_bokforda_utgiftsposter` instead of the English `*_booked_expense_entries`.
+- Use the configured vehicle's entity prefix first, preserving cross-vehicle isolation and registry-based renamed-entity lookup.
+- Add a real-name regression test with a Swedish sensor ID and no exposed entity registry, including month-total reconciliation and isolation from other vehicles.
+- No changes to expense data, the accepted accordion layout, or the source CSV.
+
 # HA-Fuelio 2026.12.0b1 🌍💳
 
 Shared desktop/mobile language catalogs and selected-month booked expense detail view.
