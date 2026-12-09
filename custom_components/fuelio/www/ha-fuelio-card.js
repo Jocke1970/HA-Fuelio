@@ -494,7 +494,7 @@ const ENTITY_SLUGS = Object.freeze({
       }
       if (config.expense_details_entity !== undefined &&
           (typeof config.expense_details_entity !== "string" ||
-           !/^sensor\\.[a-z0-9_]+$/.test(config.expense_details_entity))) {
+           !/^sensor\.[a-z0-9_]+$/.test(config.expense_details_entity))) {
         throw new Error("Fuelio Card: expense_details_entity must be a sensor entity ID");
       }
       this._config = { ...config };
