@@ -119,6 +119,7 @@ states[alternate] = {
 entities[alternate] = {
   entity_id: alternate, device_id: 'carA', platform: 'fuelio', unique_id: 'entry-carA_expense_details'
 };
+states[generic + 'monthly_cost_breakdown'].attributes.months.unshift({ month: '2026-12', fuel: 0, other: 104.7, total: 104.7 });
 card.setConfig({ entity: generic + 'monthly_cost_breakdown' });
 card.hass = { states, entities };
 assert.equal(card._resolveId('expense_details'), alternate);
