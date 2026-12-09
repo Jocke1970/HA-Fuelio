@@ -130,7 +130,7 @@ card.hass = { states };
 assert.equal(card._resolveId('expense_details'), alternate);
 card._month = '2026-12';
 card._expenseDetailsOpen = true;
-card._toggleExpander('costs', 'section');
+card._open.costs = true;
 card._render();
 assert.match(card.shadowRoot.innerHTML, /Mixed-prefix expense/);
 // An override is rejected if the registry confirms a different vehicle.
