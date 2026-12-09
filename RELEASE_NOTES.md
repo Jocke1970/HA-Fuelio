@@ -1,3 +1,10 @@
+# HA-Fuelio 2026.12.0b3 🔧
+
+- Repair expense-detail lookup when the localized sensor and the configured monthly summary have different historical prefixes. Resolve using same-device integration unique IDs where available, irrespective of Swedish/English display names or manual renames.
+- Support optional explicit `expense_details_entity` on the desktop card for Home Assistant frontends without sufficient registry metadata. This uses the user's exact real sensor ID and keeps existing entity keys untouched.
+- Preserve the previously accepted 11-section accordion, all existing accounting calculations and main/stable branch.
+- Regression covers Swedish localized sensor ID, different prefixes, cross-device exclusion and explicit configuration.
+
 # HA-Fuelio 2026.12.0b2 🔧
 
 - Fix selected-month itemized expenses for Swedish Home Assistant installations whose new sensor is named `sensor.*_bokforda_utgiftsposter` instead of the English `*_booked_expense_entries`.

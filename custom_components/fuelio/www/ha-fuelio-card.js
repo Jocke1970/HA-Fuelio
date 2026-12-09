@@ -1,8 +1,8 @@
-/* HA-Fuelio Card 2026.12.0b2 — current-tank range calibration and interactive SVG charts. */
+/* HA-Fuelio Card 2026.12.0b3 — current-tank range calibration and interactive SVG charts. */
 (() => {
   "use strict";
   const UI_LANGUAGE = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "sv-SE";
-  const CARD_VERSION = "2026.12.0b2";
+  const CARD_VERSION = "2026.12.0b3";
   const fmt = new Intl.NumberFormat(UI_LANGUAGE, { maximumFractionDigits: 2 });
   const money = new Intl.NumberFormat(UI_LANGUAGE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // Home Assistant derives entity IDs from display names, NOT description.key.
@@ -70,7 +70,7 @@ const ENTITY_SLUGS = Object.freeze({
     waitingCards.add(card);
     if (localeRequested) return;
     localeRequested = true;
-    import("/fuelio/fuelio-i18n.js?v=2026.12.0b2")
+    import("/fuelio/fuelio-i18n.js?v=2026.12.0b3")
       .then(({ loadTranslator }) => loadTranslator(UI_LANGUAGE))
       .then((loaded) => {
         translator = loaded;
@@ -492,6 +492,11 @@ const ENTITY_SLUGS = Object.freeze({
       if (!config || typeof config.entity !== "string" || !/^sensor\.[a-z0-9_]+_monthly_cost_breakdown$/.test(config.entity)) {
         throw new Error("Fuelio Card: ange entity: sensor.DIN_BIL_monthly_cost_breakdown");
       }
+      if (config.expense_details_entity !== undefined &&
+          (typeof config.expense_details_entity !== "string" ||
+           !/^sensor\.[a-z0-9_]+$/.test(config.expense_details_entity))) {
+        throw new Error("Fuelio Card: expense_details_entity must be a sensor entity ID");
+      }
       this._config = { ...config };
       this._prefix = config.entity.slice(0, -"monthly_cost_breakdown".length);
       this._signature = null;
@@ -526,36 +531,45 @@ const ENTITY_SLUGS = Object.freeze({
     }
 
     _resolveId(key) {
-    const states = this._hass?.states || {};
-    const registry = this._hass?.entities || {};
-    const suffix = ENTITY_SLUGS[key] || key;
-    // The configured monthly ID may not actually exist when an upgrade gives
-    // the nine new sensors a different device-name prefix.
-    const reference = registry[this._config?.entity] || registry[this._prefix + "last_fuel_price"];
-    const device = reference?.platform === "fuelio" ? reference.device_id : null;
-    const allowed = (id) => !device || !registry[id] ||
-      (registry[id].platform === "fuelio" && registry[id].device_id === device);
-    // HA creates name-based entity IDs in the user's UI language. A Swedish
-    // installation may expose this new sensor as *_bokforda_utgiftsposter.
-    // Prefer the configured vehicle prefix; the registry unique_id lookup below
-    // still supports arbitrary renames without crossing vehicle boundaries.
-    const localized = key === "expense_details" ? ["bokforda_utgiftsposter"] : [];
-    const exactIds = [key === "monthly_cost_breakdown" ? this._config?.entity : null,
-      this._prefix + suffix, this._prefix + key,
-      ...localized.map((name) => this._prefix + name)];
-    for (const id of exactIds) {
-      if (id && states[id] && allowed(id)) return id;
+      const states = this._hass?.states || {};
+      const registry = this._hass?.entities || {};
+      const suffix = ENTITY_SLUGS[key] || key;
+      const referenceId = this._config?.entity;
+      const reference = registry[referenceId] || registry[this._prefix + "last_fuel_price"];
+      const device = reference?.platform === "fuelio" ? reference.device_id : null;
+      const sameDevice = (id) => !device || !registry[id]?.device_id ||
+        (registry[id].platform === "fuelio" && registry[id].device_id === device);
+
+      // Explicit override for unusual installs where the translated/renamed
+      // expense sensor does not share the configured monthly sensor's prefix.
+      // Keep other vehicles isolated whenever the HA entity registry can tell.
+      if (key === "expense_details" && this._config?.expense_details_entity) {
+        const id = this._config.expense_details_entity;
+        if (states[id] && sameDevice(id)) return id;
+        return null;
+      }
+
+      const localized = key === "expense_details" ? ["bokforda_utgiftsposter"] : [];
+      const exactIds = [
+        key === "monthly_cost_breakdown" ? referenceId : null,
+        this._prefix + suffix, this._prefix + key,
+        ...localized.map((name) => this._prefix + name),
+      ];
+      for (const id of exactIds) {
+        if (id && states[id] && sameDevice(id)) return id;
+      }
+
+      // Stable integration unique IDs are language-independent and can survive
+      // arbitrary user renames, provided the entity registry is available.
+      if (!device) return null;
+      const matches = Object.values(registry).filter((entry) => entry &&
+        entry.platform === "fuelio" && entry.device_id === device && states[entry.entity_id] &&
+        ((typeof entry.unique_id === "string" && entry.unique_id.endsWith("_" + key)) ||
+          entry.entity_id.endsWith("_" + suffix) || entry.entity_id.endsWith("_" + key) ||
+          localized.some((name) => entry.entity_id.endsWith("_" + name))));
+      return matches.length === 1 ? matches[0].entity_id : null;
     }
-    // Match the *same device*, never another configured vehicle. Unique IDs
-    // survive user entity renames; generated name slugs are the fallback.
-    if (!device) return null;
-    const matches = Object.values(registry).filter((entry) => entry &&
-      entry.platform === "fuelio" && entry.device_id === device && states[entry.entity_id] &&
-      ((typeof entry.unique_id === "string" && entry.unique_id.endsWith("_" + key)) ||
-        entry.entity_id.endsWith("_" + suffix) || entry.entity_id.endsWith("_" + key)));
-    return matches.length === 1 ? matches[0].entity_id : null;
-  }
-  _state(key) { const id = this._resolveId(key); return id ? this._hass?.states?.[id] : undefined; }
+    _state(key) { const id = this._resolveId(key); return id ? this._hass?.states?.[id] : undefined; }
     _value(key) { return num(this._state(key)); }
     _months() {
       const rows = this._state("monthly_cost_breakdown")?.attributes?.months;
