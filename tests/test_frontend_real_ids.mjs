@@ -106,4 +106,34 @@ states['sensor.other_vehicle_bokforda_utgiftsposter'] = {
   state: '1', attributes: { items: [{ date: '2026-12-01', category: 'Other', amount: 9999 }] }
 };
 assert.equal(card._state('expense_details'), undefined);
+// Real HA setups can have distinct historic prefixes after localization.
+const alternate = 'sensor.externa_sensorer_fuelio_vehicle_bokforda_utgiftsposter';
+states[alternate] = {
+  state: '2', attributes: {
+    items: [{ date: '2026-12-05', category: 'Maintenance', amount: 104.7, title: 'Mixed-prefix expense' }],
+    month_counts: { '2026-12': 1 }, limit: 64
+  },
+  last_updated: '2026-12-09T15:00:00Z',
+};
+// Prefix need not match if the stable unique_id and same device are known.
+entities[alternate] = {
+  entity_id: alternate, device_id: 'carA', platform: 'fuelio', unique_id: 'entry-carA_expense_details'
+};
+card.setConfig({ entity: generic + 'monthly_cost_breakdown' });
+card.hass = { states, entities };
+assert.equal(card._resolveId('expense_details'), alternate);
+// When entity registry isn't available, a user-supplied stable entity ID is
+// the safe fallback for a different prefix.
+card.setConfig({ entity: generic + 'monthly_cost_breakdown', expense_details_entity: alternate });
+card.hass = { states };
+assert.equal(card._resolveId('expense_details'), alternate);
+card._month = '2026-12';
+card._expenseDetailsOpen = true;
+card._toggleExpander('costs', 'section');
+card._render();
+assert.match(card.shadowRoot.innerHTML, /Mixed-prefix expense/);
+// An override is rejected if the registry confirms a different vehicle.
+entities[alternate] = { ...entities[alternate], device_id: 'carB' };
+card.hass = { states, entities };
+assert.equal(card._resolveId('expense_details'), null);
 console.log('PASS: real name-derived and cross-prefix entity IDs; same-device registry resolution and vehicle isolation');
