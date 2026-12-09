@@ -1,6 +1,6 @@
 # HA-Fuelio developer documentation
 
-**Current beta candidate: `2026.12.0b1` via `dev → beta`; stable `2026.11.2` remains on `main`.** Read the [root README](../README.md) first for current installation, available features and limitations.
+**Current beta candidate: `2026.12.0b2` via `dev → beta`; stable `2026.11.2` remains on `main`.** Read the [root README](../README.md) first for current installation, available features and limitations.
 
 ## Current documentation
 
