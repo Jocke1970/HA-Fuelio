@@ -1,8 +1,8 @@
 # HA-Fuelio 🚙
 
-Fuelio-source-read-only Home Assistant integration for [Fuelio](https://www.fuel.io/). **Latest beta candidate: `2026.12.0b2` (promoted through `dev → beta` after CI); stable remains `2026.11.2` on `main`.** Development is gated `dev → beta → main`; `2026.11.2` is the current stable release after live Home Assistant validation of the OBD fuel-left calibration, bilingual UI, optional calendar configuration and existing dashboard/data flow.
+Fuelio-source-read-only Home Assistant integration for [Fuelio](https://www.fuel.io/). **Latest beta candidate: `2026.12.0b3` (promoted through `dev → beta` after CI); stable remains `2026.11.2` on `main`.** Development is gated `dev → beta → main`; `2026.11.2` is the current stable release after live Home Assistant validation of the OBD fuel-left calibration, bilingual UI, optional calendar configuration and existing dashboard/data flow.
 
-## Features and data contract (2026.12.0b2)
+## Features and data contract (2026.12.0b3)
 
 - Imports a **local**, single-vehicle, metric Fuelio sync CSV ZIP (`Vehicle`, `Log`, optional `CostCategories`, `Costs`, `TripLog`) about every five minutes. Read-only: never writes to the ZIP or Fuelio. Built-in Google Drive retrieval is **not implemented**; an external rclone workflow can keep this local ZIP current.
 - **Bilingual integration UI (English/Swedish):** config flow, options, sensor friendly names, services and both bundled dashboard cards follow the Home Assistant/browser language. Backend aggregate data stays language-neutral where practical.
@@ -102,3 +102,15 @@ node tests/test_i18n_frontend.mjs
 - **Joachim Eriksson** — project owner, product direction, real Home Assistant validation and release decisions.
 - **ChatGPT (OpenAI)** — implementation support, code review, test design, documentation and release-workflow assistance.
 
+
+### Optional expense-detail entity override (2026.12.0b3)
+
+The itemized expenses card normally resolves its sensor by the same device's integration `unique_id`, independent of UI language or a renamed entity ID. When your Home Assistant frontend does not expose a compatible entity registry and the sensor uses a **different prefix** from `monthly_cost_breakdown`, set the exact expense sensor explicitly in the existing desktop card configuration:
+
+```yaml
+type: custom:ha-fuelio-card
+entity: sensor.YOUR_VEHICLE_monthly_cost_breakdown
+expense_details_entity: sensor.YOUR_VEHICLE_booked_expense_entries
+```
+
+Keep your real monthly sensor in `entity`. Set `expense_details_entity` to the actual sensor ID shown under Developer Tools → States (including localized/renamed IDs). This only affects the display lookup, not the integration's internal English `expense_details` key, any CSV data, or the frozen outer 11-tile layout.
