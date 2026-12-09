@@ -77,4 +77,33 @@ assert.equal(card._state('fuel_price_min_year').entity_id, undefined);
 card._toggleExpander("records", "section");
 card._render();
 assert.match(card.shadowRoot.innerHTML, /19,91 kr\/L/);
+// Swedish translated name-derived ID must work even when HA does not expose
+// the entity registry (the card's configured vehicle prefix is sufficient).
+const localizedPrefix = 'sensor.externa_sensorer_fuelio_vehicle_';
+const localizedMonthly = localizedPrefix + 'monthly_cost_breakdown';
+add(localizedMonthly, 'monthly_cost_breakdown', 104.7, {
+  months: [{ month: '2026-12', fuel: 0, other: 104.7, total: 104.7 }],
+});
+const localizedExpense = localizedPrefix + 'bokforda_utgiftsposter';
+add(localizedExpense, 'expense_details', 2, {
+  items: [{ date: '2026-12-05', category: 'Underhåll', amount: 104.7, title: 'Synthetic maintenance' },
+          { date: '2026-12-07', category: 'Tvätt', amount: 0, title: 'Synthetic wash' }],
+  month_counts: { '2026-12': 2 },
+  limit: 64, truncated: false,
+});
+card.setConfig({ entity: localizedMonthly });
+card.hass = { states }; // Deliberately omit the registry.
+assert.equal(card._resolveId('expense_details'), localizedExpense);
+card._month = '2026-12';
+card._expenseDetailsOpen = true;
+card._toggleExpander('costs', 'section');
+card._render();
+assert.match(card.shadowRoot.innerHTML, /Synthetic maintenance/);
+assert.match(card.shadowRoot.innerHTML, /Avstämt mot månadssumman/);
+// A different vehicle's Swedish expense ID must never be selected.
+delete states[localizedExpense];
+states['sensor.other_vehicle_bokforda_utgiftsposter'] = {
+  state: '1', attributes: { items: [{ date: '2026-12-01', category: 'Other', amount: 9999 }] }
+};
+assert.equal(card._state('expense_details'), undefined);
 console.log('PASS: real name-derived and cross-prefix entity IDs; same-device registry resolution and vehicle isolation');
