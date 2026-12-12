@@ -22,11 +22,17 @@
     "step": {
       "init": {
         "title": "Fuelio options",
-        "description": "Choose which optional Fuelio features should be enabled.",
+        "description": "Choose which local Fuelio ZIP to read. The file must be inside the Home Assistant configuration folder and contain a valid Fuelio export.",
         "data": {
-          "enable_calendar": "Enable Fuelio calendar"
+          "enable_calendar": "Enable Fuelio calendar",
+          "file_path": "Fuelio ZIP file path"
         }
       }
+    },
+    "error": {
+      "outside_config": "The ZIP must be inside the Home Assistant configuration folder.",
+      "invalid_backup": "Cannot read ZIP; check the file path and Fuelio export format.",
+      "already_configured": "This ZIP is already used by another Fuelio integration."
     }
   },
   "entity": {
