@@ -1,3 +1,12 @@
+# HA-Fuelio 2026.12.0b4 🚗🔧
+
+- Allow changing the local Fuelio sync ZIP path in the integration's existing Home Assistant Configure/Options dialog, alongside the optional calendar toggle.
+- Resolve relative and absolute paths against the Home Assistant config folder; reject directory traversal and symlinks pointing outside the configuration folder.
+- Parse/validate the newly selected ZIP before saving; leave the active path unchanged on errors. Reject a file already selected by another Fuelio config entry.
+- Preserve the existing config entry, entity unique IDs, range calibration and calendar settings. The existing option-update listener reloads the integration to read the new ZIP.
+- Add synthetic path validation tests; keep the validated fixed 11-panel UI layout and read-only import behavior untouched.
+- The Fuelio Drive/rclone include filters remain external to the integration. The unused experimental rclone selector script was removed from dev.
+
 # HA-Fuelio 2026.12.0b3 🔧
 
 - Repair expense-detail lookup when the localized sensor and the configured monthly summary have different historical prefixes. Resolve using same-device integration unique IDs where available, irrespective of Swedish/English display names or manual renames.

@@ -1,6 +1,6 @@
 # HA-Fuelio developer documentation
 
-**Current beta candidate: `2026.12.0b3` via `dev → beta`; stable `2026.11.2` remains on `main`.** Read the [root README](../README.md) first for current installation, available features and limitations.
+**Current beta candidate: `2026.12.0b4` via `dev → beta`; stable `2026.11.2` remains on `main`.** Read the [root README](../README.md) first for current installation, available features and limitations.
 
 ## Current documentation
 
@@ -21,6 +21,8 @@
 
 - [Beta.6 test plan](../ANALYTICS_TEST_PLAN.md) and [beta.6 status](beta6-status.md): retained as historical checkpoints; beta.6's logged-trip-distance ratio is superseded by ODO distance in beta.7 and later.
 - [Beta.7 ODO test plan](../ODOMETER_BETA7_TEST_PLAN.md): useful historical algorithm tests, not the current beta.8 checklist.
+
+**2026.12.0b4 ZIP selection:** The config entry retains its original data path/unique ID for identity continuity; options may store a validated replacement `file_path`, and setup uses the effective options path. HA reloads the entry through the existing options listener. Validation keeps files inside the HA config directory; never silently choose another `vehicle-N` export.
 
 **2026.12.0b1 scope:** An independent selected-month expense detail expander inside Costs and shared externally served frontend language catalogs (English/Swedish). The 11-section outer layout remains frozen. The added expense-detail sensor holds at most 64 recent booked entries, reports counts by month and clearly marks months with incomplete detail coverage.
 

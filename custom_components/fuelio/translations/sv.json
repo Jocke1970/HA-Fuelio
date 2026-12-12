@@ -22,11 +22,17 @@
     "step": {
       "init": {
         "title": "Fuelio-alternativ",
-        "description": "Välj vilka valfria delar av integrationen som ska vara aktiva.",
+        "description": "Välj vilken lokal Fuelio-ZIP som ska läsas. Filen måste finnas i Home Assistants konfigurationsmapp och vara en giltig Fuelio-export.",
         "data": {
-          "enable_calendar": "Aktivera Fuelio-kalender"
+          "enable_calendar": "Aktivera Fuelio-kalender",
+          "file_path": "Sökväg till Fuelio-ZIP"
         }
       }
+    },
+    "error": {
+      "outside_config": "ZIP-filen måste ligga i Home Assistants konfigurationsmapp.",
+      "invalid_backup": "Kunde inte läsa ZIP-filen. Kontrollera sökvägen och exportformatet.",
+      "already_configured": "Den här ZIP-filen används redan av en annan Fuelio-integration."
     }
   },
   "entity": {

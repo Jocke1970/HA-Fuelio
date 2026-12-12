@@ -361,7 +361,7 @@ async def _async_reload_entry(hass: HomeAssistant, entry: ConfigEntry) -> None:
 async def async_setup_entry(hass: HomeAssistant, entry: ConfigEntry) -> bool:
     """Set up a configured Fuelio backup."""
     await _async_register_frontend(hass)
-    coordinator = FuelioCoordinator(hass, entry.data[CONF_FILE_PATH], entry.entry_id)
+    coordinator = FuelioCoordinator(hass, entry.options.get(CONF_FILE_PATH, entry.data[CONF_FILE_PATH]), entry.entry_id)
     await coordinator.async_initialize()
     await coordinator.async_config_entry_first_refresh()
     hass.data.setdefault(DOMAIN, {})[entry.entry_id] = coordinator

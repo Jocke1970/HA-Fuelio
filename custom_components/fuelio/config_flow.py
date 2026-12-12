@@ -1,7 +1,6 @@
 """Configure local Fuelio ZIP backups through the Home Assistant UI."""
 from __future__ import annotations
 
-from pathlib import Path
 from typing import Any
 
 from homeassistant import config_entries
@@ -16,6 +15,7 @@ from .const import (
     DEFAULT_ENABLE_CALENDAR,
     DOMAIN,
 )
+from .backup_path import resolve_backup_path
 from .parser import load_snapshot
 
 
@@ -33,26 +33,20 @@ class FuelioConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
     async def async_step_user(self, user_input: dict[str, Any] | None = None) -> FlowResult:
         """Validate the ZIP and keep import paths inside HA's config folder."""
         errors: dict[str, str] = {}
-        config_dir = Path(self.hass.config.config_dir).resolve()
         if user_input is not None:
             try:
-                candidate = Path(user_input[CONF_FILE_PATH]).expanduser()
-                if not candidate.is_absolute():
-                    candidate = config_dir / candidate
-                # Resolve symlinks to prevent escaping /config through a link.
-                candidate = await self.hass.async_add_executor_job(candidate.resolve)
-                if not candidate.is_relative_to(config_dir):
-                    errors["base"] = "outside_config"
-                else:
-                    await self.hass.async_add_executor_job(load_snapshot, str(candidate))
-                    await self.async_set_unique_id(str(candidate))
-                    self._abort_if_unique_id_configured()
-                    # Do not expose a registration/vehicle name in the entry title.
-                    # Existing titles are intentionally not silently migrated.
-                    return self.async_create_entry(
-                        title="Fuelio",
-                        data={CONF_FILE_PATH: str(candidate)},
-                    )
+                candidate = await self.hass.async_add_executor_job(
+                    resolve_backup_path, self.hass.config.config_dir, user_input[CONF_FILE_PATH]
+                )
+                await self.hass.async_add_executor_job(load_snapshot, str(candidate))
+                await self.async_set_unique_id(str(candidate))
+                self._abort_if_unique_id_configured()
+                # No registration or vehicle name in the entry title.
+                return self.async_create_entry(
+                    title="Fuelio", data={CONF_FILE_PATH: str(candidate)}
+                )
+            except PermissionError:
+                errors["base"] = "outside_config"
             except (OSError, ValueError):
                 errors["base"] = "invalid_backup"
 
@@ -61,17 +55,56 @@ class FuelioConfigFlow(config_entries.ConfigFlow, domain=DOMAIN):
 
 
 class FuelioOptionsFlow(config_entries.OptionsFlow):
-    """Configure optional Fuelio features without replacing the config entry."""
+    """Update ZIP path and optional platforms without recreating HA entities."""
 
     async def async_step_init(self, user_input: dict[str, Any] | None = None) -> FlowResult:
-        """Configure optional platforms."""
+        """Validate any new ZIP before changing effective configuration."""
+        errors: dict[str, str] = {}
+        current_path = self.config_entry.options.get(
+            CONF_FILE_PATH, self.config_entry.data[CONF_FILE_PATH]
+        )
         if user_input is not None:
-            return self.async_create_entry(title="", data=user_input)
+            try:
+                candidate = await self.hass.async_add_executor_job(
+                    resolve_backup_path,
+                    self.hass.config.config_dir,
+                    user_input[CONF_FILE_PATH],
+                )
+                # Only a successfully parsed ZIP can replace a working path.
+                await self.hass.async_add_executor_job(load_snapshot, str(candidate))
+                # Prevent selecting the same file for two different config entries.
+                duplicate = any(
+                    other.entry_id != self.config_entry.entry_id
+                    and other.options.get(CONF_FILE_PATH, other.data[CONF_FILE_PATH])
+                    == str(candidate)
+                    for other in self.hass.config_entries.async_entries(DOMAIN)
+                )
+                if duplicate:
+                    errors["base"] = "already_configured"
+                else:
+                    updated = dict(self.config_entry.options)
+                    updated[CONF_ENABLE_CALENDAR] = user_input[CONF_ENABLE_CALENDAR]
+                    updated[CONF_FILE_PATH] = str(candidate)
+                    # Home Assistant's existing options listener reloads the entry.
+                    # Its entry_id and sensor unique IDs remain unchanged.
+                    return self.async_create_entry(title="", data=updated)
+            except PermissionError:
+                errors["base"] = "outside_config"
+            except (OSError, ValueError):
+                errors["base"] = "invalid_backup"
 
         schema = vol.Schema({
             vol.Required(
+                CONF_FILE_PATH,
+                default=user_input.get(CONF_FILE_PATH, current_path) if user_input else current_path,
+            ): str,
+            vol.Required(
                 CONF_ENABLE_CALENDAR,
-                default=self.config_entry.options.get(CONF_ENABLE_CALENDAR, DEFAULT_ENABLE_CALENDAR),
+                default=(
+                    user_input.get(CONF_ENABLE_CALENDAR)
+                    if user_input and CONF_ENABLE_CALENDAR in user_input
+                    else self.config_entry.options.get(CONF_ENABLE_CALENDAR, DEFAULT_ENABLE_CALENDAR)
+                ),
             ): bool,
         })
-        return self.async_show_form(step_id="init", data_schema=schema)
+        return self.async_show_form(step_id="init", data_schema=schema, errors=errors)

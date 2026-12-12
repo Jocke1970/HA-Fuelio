@@ -1,8 +1,8 @@
 # HA-Fuelio 🚙
 
-Fuelio-source-read-only Home Assistant integration for [Fuelio](https://www.fuel.io/). **Latest beta candidate: `2026.12.0b3` (promoted through `dev → beta` after CI); stable remains `2026.11.2` on `main`.** Development is gated `dev → beta → main`; `2026.11.2` is the current stable release after live Home Assistant validation of the OBD fuel-left calibration, bilingual UI, optional calendar configuration and existing dashboard/data flow.
+Fuelio-source-read-only Home Assistant integration for [Fuelio](https://www.fuel.io/). **Latest beta candidate: `2026.12.0b4` (promoted through `dev → beta` after CI); stable remains `2026.11.2` on `main`.** Development is gated `dev → beta → main`; `2026.11.2` is the current stable release after live Home Assistant validation of the OBD fuel-left calibration, bilingual UI, optional calendar configuration and existing dashboard/data flow.
 
-## Features and data contract (2026.12.0b3)
+## Features and data contract (2026.12.0b4)
 
 - Imports a **local**, single-vehicle, metric Fuelio sync CSV ZIP (`Vehicle`, `Log`, optional `CostCategories`, `Costs`, `TripLog`) about every five minutes. Read-only: never writes to the ZIP or Fuelio. Built-in Google Drive retrieval is **not implemented**; an external rclone workflow can keep this local ZIP current.
 - **Bilingual integration UI (English/Swedish):** config flow, options, sensor friendly names, services and both bundled dashboard cards follow the Home Assistant/browser language. Backend aggregate data stays language-neutral where practical.
@@ -46,7 +46,7 @@ Open **Settings → Devices & services → Fuelio → Configure** to enable or d
 ## Install or upgrade
 
 1. Add HACS custom repository `https://github.com/Jocke1970/HA-Fuelio` as an **Integration**. Install the latest stable release, or explicitly select the published beta prerelease for testing. HACS installs GitHub tags/releases, **not** arbitrary `beta` branch commits. Restart Home Assistant after installing or updating.
-2. Keep your private ZIP at `fuelio/vehicle-1-sync.csv.zip` relative to the actual HA configuration root. Examples: `/config/fuelio/vehicle-1-sync.csv.zip` or `/homeassistant/fuelio/vehicle-1-sync.csv.zip`; **not** a nested `config/config` directory. Do not put the ZIP in GitHub or paste its private records into logs/issues.
+2. Keep your private ZIP inside HA's actual configuration root, e.g. `fuelio/vehicle-2-sync.csv.zip` (on HA OS typically `/config/fuelio/` or `/homeassistant/fuelio/`). Use the path you selected during integration setup. From **2026.12.0b4** you can change it under Settings → Devices & services → Fuelio → Configure, without deleting the integration. The filename need not contain `vehicle-1`. Do not put private ZIPs in GitHub or public logs.
 3. **Do not remove/re-add the config entry or rename existing entities.** The old and new entity-ID prefixes can coexist; the card maps sensors through the HA entity/device registry.
 4. **One-time migration for installations from b14 or older:** under dashboard **Resources**, replace the existing Fuelio JavaScript-module URL with `/fuelio/ha-fuelio-card.js`. Do not add a duplicate resource. After this migration, future Fuelio beta updates require no `/config/www` copy and no cache-bust query string.
 5. Update future releases through HACS and restart/reload Home Assistant as required. The integration serves the card directly from its installed HACS files with cache headers disabled. If the footer still shows an older version after updating, reload the HA dashboard/browser, then inspect the installed integration's bundled frontend version before assuming HACS installed the wrong release.
@@ -102,6 +102,10 @@ node tests/test_i18n_frontend.mjs
 - **Joachim Eriksson** — project owner, product direction, real Home Assistant validation and release decisions.
 - **ChatGPT (OpenAI)** — implementation support, code review, test design, documentation and release-workflow assistance.
 
+
+### Changing the ZIP file (2026.12.0b4)
+
+Open **Settings → Devices & services → Fuelio → Configure**. Update **Fuelio ZIP file path** (relative to Home Assistant's config directory or an absolute path within it), then save. The ZIP is validated before options are saved; invalid, missing, outside-config or already-used files are rejected. The existing config entry, sensor entity IDs, range calibration and calendar option are preserved. Home Assistant reloads the integration to read the new file. Make sure your rclone task has downloaded it **before** selecting it. This is a manually selected source path; it does not automatically select a numbered Fuelio export or change rclone include rules.
 
 ### Optional expense-detail entity override (2026.12.0b3)
 
