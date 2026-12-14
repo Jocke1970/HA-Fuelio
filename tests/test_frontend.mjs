@@ -183,4 +183,29 @@ assert.equal(card._open.records, true);
 assert.equal(card._open.costs, false);
 assert.match(card.shadowRoot.innerHTML, /data-section="records" aria-expanded="true"/);
 assert.doesNotMatch(card.shadowRoot.innerHTML, /<script>invalid<\/script>/);
+// On-demand trip details: no API work occurs until the nested view opens.
+const tripRequests = [];
+card.hass = { states, callApi: async (method, url) => {
+  tripRequests.push({ method, url });
+  return { month: "2026-09", page: 1, page_size: 30, total: 1, has_more: false, items: [
+    { start: "2026-09-18T07:40", end: "2026-09-18T08:05", distance_km: 18.6,
+      duration_minutes: 25, average_kmh: 44.6, top_kmh: 93, estimated_cost: 21 }
+  ] };
+} };
+assert.equal(tripRequests.length, 0);
+card._open.tripstats = true;
+card._tripEntriesOpen = true;
+card._tripMonth = "2026-09";
+await card._loadTripEntries(1);
+assert.equal(tripRequests.length, 1);
+assert.equal(tripRequests[0].method, "GET");
+assert.match(tripRequests[0].url, /fuelio\\/trips\\?entity_id=sensor.synthetic_car_monthly_cost_breakdown/);
+assert.match(card.shadowRoot.innerHTML, /Enskilda resor/);
+assert.match(card.shadowRoot.innerHTML, /18,6 km/);
+card._tripEntryExpanded = 0;
+card._render();
+assert.match(card.shadowRoot.innerHTML, /93 km\\/h/);
+card._tripEntriesOpen = false;
+card._render();
+assert.equal(tripRequests.length, 1, "Closed section must not make new requests");
 console.log("PASS: Fuelio frontend config, escaping, rendering, calibration modal, month selector and accordion");
