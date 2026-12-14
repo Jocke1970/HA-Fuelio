@@ -1,3 +1,12 @@
+# HA-Fuelio 2026.12.0b5 🚗📊
+
+- New on-demand individual trip details under the existing **Resestatistik** desktop expander: selected month, date/time, distance, duration, average and maximum speed, estimated cost, and paging.
+- Authenticated read-only `/api/fuelio/trips` resolves the requested vehicle through its monthly summary sensor in Home Assistant's entity registry; no exposure of cross-vehicle data.
+- Read a bounded Fuelio ZIP in an executor when the user requests a month; retain at most three monthly projections in RAM and invalidate stale months on ZIP mtime or size change.
+- Return a strict field allowlist only: no route geometry, GPS coordinates, place names, notes, vehicle identifiers or raw CSV rows. 30 trips per page and no new sensors or Recorder history.
+- Synthetic unit tests for metric conversion, filtering, pagination, future trips, ZIP handling and privacy. Frontend regression covers lazy API calls and nested expanders.
+- Keep existing cost, range, trip-summary calculations and accepted dashboard layout untouched. `main` remains stable at `2026.11.2`.
+
 # HA-Fuelio 2026.12.0b4 🚗🔧
 
 - Allow changing the local Fuelio sync ZIP path in the integration's existing Home Assistant Configure/Options dialog, alongside the optional calendar toggle.

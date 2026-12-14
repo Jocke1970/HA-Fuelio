@@ -1,0 +1,98 @@
+"""Bounded, opt-in and privacy-preserving trip detail projection.
+
+Only whitelisted fields leave the backend. No GPS, route names, notes, VIN,
+registration or raw CSV rows are stored in the in-memory cache or sent to HA.
+"""
+from __future__ import annotations
+
+from datetime import date
+from decimal import Decimal
+from pathlib import Path
+import re
+from zipfile import ZipFile, BadZipFile
+
+from .parser import (
+    MAX_ZIP_BYTES, MAX_CSV_BYTES, _section_rows, _datetime, _nonnegative,
+)
+
+MONTH_PATTERN = re.compile(r"20[0-9]{2}-(0[1-9]|1[0-2])\Z")
+MAX_PAGE_SIZE = 30
+
+
+def _round(value: Decimal | None, places: int = 2) -> float | None:
+    return round(float(value), places) if value is not None else None
+
+
+def project_trip_month(text: str, month: str, *, today: date | None = None) -> tuple[dict, ...]:
+    """Project just one month from an already bounded Fuelio CSV."""
+    if not MONTH_PATTERN.fullmatch(month):
+        raise ValueError("Invalid YYYY-MM month")
+    today = today or date.today()
+    sections = _section_rows(text)
+    if len(sections.get("Vehicle", [])) != 1 or "TripLog" not in sections:
+        raise ValueError("Invalid Fuelio trip export")
+    vehicle = sections["Vehicle"][0]
+    if vehicle.get("DistUnit") != "0" or vehicle.get("FuelUnit") != "0":
+        raise ValueError("Only metric Fuelio exports are supported")
+    rows = []
+    for trip in sections["TripLog"]:
+        end = _datetime(trip["EndDate"])
+        if end.date() > today or end.strftime("%Y-%m") != month:
+            continue
+        start_raw = trip.get("StartDate", "").strip()
+        dist = _nonnegative(trip.get("TripDist", ""), default=Decimal(0))
+        duration = _nonnegative(trip.get("TripDuration", ""), default=Decimal(0))
+        cost = _nonnegative(trip.get("TripCost", ""), default=Decimal(0))
+        avg = _nonnegative(trip.get("TripAvgSpeed", ""))
+        top = _nonnegative(trip.get("TripTopSpeed", ""))
+        start = _datetime(start_raw) if start_raw else None
+        # A fixed projection prevents unintentional disclosure of coordinates,
+        # addresses, route names and user-entered sensitive free-form text.
+        rows.append({
+            "start": start.isoformat(timespec="minutes") if start else None,
+            "end": end.isoformat(timespec="minutes"),
+            "distance_km": _round(dist / 1000, 3),
+            "duration_minutes": _round(duration / 60, 1),
+            "average_kmh": _round(avg, 1),
+            "top_kmh": _round(top, 1),
+            "estimated_cost": _round(cost),
+        })
+    # Stable latest-first order; same timestamps keep Fuelio's original order.
+    return tuple(sorted(rows, key=lambda row: row["end"], reverse=True))
+
+
+def read_trip_month(path: str, month: str, *, today: date | None = None) -> tuple[dict, ...]:
+    """Read one bounded ZIP in memory without extracting anything to disk."""
+    if not MONTH_PATTERN.fullmatch(month):
+        raise ValueError("Invalid YYYY-MM month")
+    archive = Path(path)
+    if archive.suffix.lower() != ".zip" or archive.stat().st_size > MAX_ZIP_BYTES:
+        raise ValueError("Invalid Fuelio ZIP")
+    try:
+        with ZipFile(archive) as source:
+            members = [item for item in source.infolist()
+                       if not item.is_dir() and item.filename.lower().endswith(".csv")]
+            if len(members) != 1 or members[0].file_size > MAX_CSV_BYTES or members[0].flag_bits & 0x1:
+                raise ValueError("Expected one unencrypted CSV in ZIP")
+            with source.open(members[0]) as stream:
+                raw = stream.read(MAX_CSV_BYTES + 1)
+            if len(raw) > MAX_CSV_BYTES:
+                raise ValueError("Fuelio CSV too large")
+    except (BadZipFile, EOFError) as exc:
+        raise ValueError("Invalid Fuelio ZIP") from exc
+    return project_trip_month(raw.decode("utf-8-sig"), month, today=today)
+
+
+def trip_page(rows: tuple[dict, ...], month: str, page: int = 1) -> dict:
+    """Paginate a cached month; never store the entire history in HA states."""
+    if not MONTH_PATTERN.fullmatch(month) or not isinstance(page, int) or not 1 <= page <= 10000:
+        raise ValueError("Invalid trip-page arguments")
+    begin = (page - 1) * MAX_PAGE_SIZE
+    return {
+        "month": month,
+        "page": page,
+        "page_size": MAX_PAGE_SIZE,
+        "total": len(rows),
+        "has_more": begin + MAX_PAGE_SIZE < len(rows),
+        "items": list(rows[begin:begin + MAX_PAGE_SIZE]),
+    }

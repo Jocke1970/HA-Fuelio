@@ -1,8 +1,8 @@
-/* HA-Fuelio Card 2026.12.0b4 — current-tank range calibration and interactive SVG charts. */
+/* HA-Fuelio Card 2026.12.0b5 — current-tank range calibration and interactive SVG charts. */
 (() => {
   "use strict";
   const UI_LANGUAGE = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "sv-SE";
-  const CARD_VERSION = "2026.12.0b4";
+  const CARD_VERSION = "2026.12.0b5";
   const fmt = new Intl.NumberFormat(UI_LANGUAGE, { maximumFractionDigits: 2 });
   const money = new Intl.NumberFormat(UI_LANGUAGE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // Home Assistant derives entity IDs from display names, NOT description.key.
@@ -70,7 +70,7 @@ const ENTITY_SLUGS = Object.freeze({
     waitingCards.add(card);
     if (localeRequested) return;
     localeRequested = true;
-    import("/fuelio/fuelio-i18n.js?v=2026.12.0b4")
+    import("/fuelio/fuelio-i18n.js?v=2026.12.0b5")
       .then(({ loadTranslator }) => loadTranslator(UI_LANGUAGE))
       .then((loaded) => {
         translator = loaded;
@@ -272,6 +272,14 @@ const ENTITY_SLUGS = Object.freeze({
       this._tripWeek = null;
       this._tripDay = null;
       this._tripGraphOpen = false;
+      this._tripEntriesOpen = false;
+      this._tripEntriesData = null;
+      this._tripEntriesMonth = null;
+      this._tripEntriesPage = 1;
+      this._tripEntriesBusy = false;
+      this._tripEntriesError = "";
+      this._tripEntryExpanded = null;
+      this._tripEntriesToken = 0;
       this._expenseDetailsOpen = false;
       this._tripGraphMetric = "distance";
       this._overviewOpen = { odometer: false, fuel: false, booked: false, drivecost: false };
@@ -329,6 +337,29 @@ const ENTITY_SLUGS = Object.freeze({
         const overviewSection = overviewToggle?.dataset?.overviewSection;
         if (overviewSection && Object.prototype.hasOwnProperty.call(this._overviewOpen, overviewSection)) {
           this._toggleExpander(overviewSection, "overview");
+          this._render();
+          return;
+        }
+        const tripEntriesToggle = event.target.closest?.("[data-trip-entries-toggle]");
+        if (tripEntriesToggle?.dataset && Object.prototype.hasOwnProperty.call(tripEntriesToggle.dataset, "tripEntriesToggle")) {
+          this._tripEntriesOpen = !this._tripEntriesOpen;
+          if (this._tripEntriesOpen) {
+            void this._loadTripEntries(1);
+          } else {
+            this._render();
+          }
+          return;
+        }
+        const tripEntryPage = event.target.closest?.("[data-trip-page]");
+        if (tripEntryPage?.dataset?.tripPage) {
+          const page = Number(tripEntryPage.dataset.tripPage);
+          if (Number.isSafeInteger(page) && page >= 1) void this._loadTripEntries(page);
+          return;
+        }
+        const tripEntryRow = event.target.closest?.("[data-trip-item]");
+        if (tripEntryRow?.dataset && Object.prototype.hasOwnProperty.call(tripEntryRow.dataset, "tripItem")) {
+          const index = Number(tripEntryRow.dataset.tripItem);
+          this._tripEntryExpanded = this._tripEntryExpanded === index ? null : index;
           this._render();
           return;
         }
@@ -410,6 +441,11 @@ const ENTITY_SLUGS = Object.freeze({
         }
         if (event.target?.id === "fuelio-trip-year") {
           this._tripYear = candidate;
+          this._tripEntriesData = null;
+          this._tripEntriesMonth = null;
+          this._tripEntriesPage = 1;
+          this._tripEntryExpanded = null;
+          this._tripEntriesToken += 1;
           this._tripMonth = null;
           this._tripWeek = null;
           this._tripDay = null;
@@ -418,6 +454,12 @@ const ENTITY_SLUGS = Object.freeze({
         }
         if (event.target?.id === "fuelio-trip-month") {
           this._tripMonth = candidate;
+          this._tripEntriesData = null;
+          this._tripEntriesMonth = null;
+          this._tripEntriesPage = 1;
+          this._tripEntryExpanded = null;
+          this._tripEntriesToken += 1;
+          if (this._tripEntriesOpen) void this._loadTripEntries(1);
           this._tripWeek = null;
           this._tripDay = null;
           this._render();
@@ -582,6 +624,72 @@ const ENTITY_SLUGS = Object.freeze({
       if (!Array.isArray(rows)) return [];
       return rows.filter((row) => row && /^\d{4}$/.test(String(row.year)) &&
         ["fuel", "other", "total"].every((key) => Number.isFinite(row[key]))).slice(0, 40);
+    }
+    async _loadTripEntries(page = 1) {
+      const month = this._tripMonth;
+      if (!this._tripEntriesOpen || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ""))) return;
+      const token = ++this._tripEntriesToken;
+      this._tripEntriesBusy = true;
+      this._tripEntriesError = "";
+      this._tripEntriesData = null;
+      this._tripEntryExpanded = null;
+      this._render();
+      try {
+        if (typeof this._hass?.callApi !== "function") throw new Error("Home Assistant API unavailable");
+        const query = "fuelio/trips?entity_id=" + encodeURIComponent(this._config.entity) +
+          "&month=" + encodeURIComponent(month) + "&page=" + page;
+        const result = await this._hass.callApi("GET", query);
+        if (token !== this._tripEntriesToken || !this._tripEntriesOpen) return;
+        if (!result || !Array.isArray(result.items) || result.month !== month) {
+          throw new Error("Invalid trip response");
+        }
+        this._tripEntriesData = result;
+        this._tripEntriesMonth = month;
+        this._tripEntriesPage = page;
+      } catch (error) {
+        if (token !== this._tripEntriesToken || !this._tripEntriesOpen) return;
+        this._tripEntriesError = "Kunde inte läsa resorna. Kontrollera integrationen och försök igen.";
+      } finally {
+        if (token === this._tripEntriesToken) {
+          this._tripEntriesBusy = false;
+          this._render();
+        }
+      }
+    }
+    _tripEntriesPanel() {
+      const month = this._tripMonth;
+      const caption = month ? monthName(month) : "—";
+      const header = `<div class="trip-graph-box"><button type="button" class="trip-graph-toggle"
+        data-trip-entries-toggle aria-expanded="${this._tripEntriesOpen}"><span>🚙 Enskilda resor · ${esc(caption)}</span>
+        <span aria-hidden="true">${this._tripEntriesOpen ? "⌃" : "⌄"}</span></button>`;
+      if (!this._tripEntriesOpen) return header + "</div>";
+      const result = this._tripEntriesMonth === month ? this._tripEntriesData : null;
+      let body = "";
+      if (this._tripEntriesBusy || !month) {
+        body = '<div class="notice">Hämtar resor från ZIP-filen …</div>';
+      } else if (this._tripEntriesError) {
+        body = `<div class="notice">${esc(this._tripEntriesError)}</div>
+          <button type="button" data-trip-page="1">Försök igen</button>`;
+      } else if (!result || !result.items.length) {
+        body = '<div class="notice">Inga resor hittades för denna månad.</div>';
+      } else {
+        const rows = result.items.map((row, i) => {
+          const expanded = this._tripEntryExpanded === i;
+          const time = String(row.end || "").replace("T", " ");
+          const details = expanded ? `<div class="detail">⏱️ ${esc(decimal(row.duration_minutes, "min"))} ·
+              Snitt ${esc(decimal(row.average_kmh, "km/h"))} · Max ${esc(decimal(row.top_kmh, "km/h"))} ·
+              Beräknad kostnad ${esc(kroner(row.estimated_cost))}</div>` : "";
+          return `<div class="expense-item"><button type="button" data-trip-item="${i}" aria-expanded="${expanded}"
+            style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:transparent;border:0;color:inherit;padding:5px 0;cursor:pointer">
+            <span>${esc(time)} · ${esc(decimal(row.distance_km, "km"))}</span>
+            <span aria-hidden="true">${expanded ? "⌃" : "⌄"}</span></button>${details}</div>`;
+        }).join("");
+        const prev = result.page > 1 ? `<button type="button" data-trip-page="${result.page - 1}">← Föregående</button>` : "";
+        const next = result.has_more ? `<button type="button" data-trip-page="${result.page + 1}">Nästa →</button>` : "";
+        body = `<div class="muted">${result.total} resor · sida ${result.page}</div>${rows}
+          <div class="range-actions">${prev}${next}</div>`;
+      }
+      return header + `<div class="trip-graph-body">${body}</div></div>`;
     }
     _tripStats() {
       const stats = this._state("monthly_cost_breakdown")?.attributes?.trip_statistics;
@@ -1231,7 +1339,7 @@ const ENTITY_SLUGS = Object.freeze({
       const tripKey = this._tripLevel === "year" ? this._tripYear : this._tripLevel === "month" ? this._tripMonth : this._tripLevel === "week" ? this._tripWeek : this._tripDay;
       const tripGraph = `<div class="trip-graph-box"><button type="button" class="trip-graph-toggle" data-trip-graph-toggle aria-expanded="${this._tripGraphOpen}"><span>📈 Graf</span><span aria-hidden="true">${this._tripGraphOpen ? "⌃" : "⌄"}</span></button>${this._tripGraphOpen ? `<div class="trip-graph-body">${this._tripInlineGraph(this._tripLevel, tripKey)}</div>` : ""}</div>`;
       const tripLifetime = `<div class="tripbar"><span>🛣️ <strong>${esc(decimal(this._value("trip_count"), "resor"))}</strong> · ${esc(decimal(this._value("trip_distance_km"), "km"))} · ${esc(decimal(this._value("trip_duration_hours"), "h"))}</span><span class="muted">Sedan importstart</span></div>`;
-      const tripstats = `${tripLifetime}${tripControls}${tripDetail}${tripGraph}<div class="notice">TripDist och ODO är två separata mätningar. TripDist kommer från Fuelios loggade/GPS-baserade körsträcka; ODO-sträcka räknas från tillgängliga mätarställnings-checkpoints.</div>`;
+      const tripstats = `${tripLifetime}${tripControls}${tripDetail}${tripGraph}${this._tripEntriesPanel()}<div class="notice">TripDist och ODO är två separata mätningar. TripDist kommer från Fuelios loggade/GPS-baserade körsträcka; ODO-sträcka räknas från tillgängliga mätarställnings-checkpoints.</div>`;
 
       const costs = `<div class="grid">
         ${this._tile("📅", "Denna månad", kroner(allMonths[0]?.total), "", "costs", allMonths[0]?.month?.slice(0,4))}
