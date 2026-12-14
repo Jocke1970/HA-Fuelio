@@ -1,8 +1,8 @@
-/* HA-Fuelio Card 2026.12.0b5 — current-tank range calibration and interactive SVG charts. */
+/* HA-Fuelio Card 2026.12.0b6 — current-tank range calibration and interactive SVG charts. */
 (() => {
   "use strict";
   const UI_LANGUAGE = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "sv-SE";
-  const CARD_VERSION = "2026.12.0b5";
+  const CARD_VERSION = "2026.12.0b6";
   const fmt = new Intl.NumberFormat(UI_LANGUAGE, { maximumFractionDigits: 2 });
   const money = new Intl.NumberFormat(UI_LANGUAGE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // Home Assistant derives entity IDs from display names, NOT description.key.
@@ -70,7 +70,7 @@ const ENTITY_SLUGS = Object.freeze({
     waitingCards.add(card);
     if (localeRequested) return;
     localeRequested = true;
-    import("/fuelio/fuelio-i18n.js?v=2026.12.0b5")
+    import("/fuelio/fuelio-i18n.js?v=2026.12.0b6")
       .then(({ loadTranslator }) => loadTranslator(UI_LANGUAGE))
       .then((loaded) => {
         translator = loaded;
@@ -166,6 +166,21 @@ const ENTITY_SLUGS = Object.freeze({
     .trip-graph-toggle { appearance:none; width:100%; display:flex; align-items:center; justify-content:space-between; gap:12px; border:0; background:var(--secondary-background-color,#f4f5f7); color:inherit; padding:11px 13px; font:inherit; font-weight:800; cursor:pointer; }
     .trip-graph-body { padding:0 12px 12px; }
     .trip-graph-inline { margin-top:10px; }
+    /* Dedicated trip layout: expense-item's three-column grid caused wrapping. */
+    .trip-entry { min-width:0; border-top:1px solid var(--divider-color,#e2e4e8); padding:0 2px; }
+    .trip-entry:first-child { border-top:0; }
+    .trip-entry>button { appearance:none; width:100%; min-width:0; display:flex; justify-content:space-between; align-items:center; gap:12px; text-align:left; background:transparent; color:inherit; border:0; font:inherit; font-size:.8rem; padding:12px 0; cursor:pointer; }
+    .trip-entry>button>span:first-child { min-width:0; font-variant-numeric:tabular-nums; line-height:1.45; }
+    .trip-entry>button>span:last-child { flex:0 0 auto; color:var(--secondary-text-color,#68727d); }
+    .trip-entry>button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-offset:-2px; border-radius:8px; }
+    .trip-entry-detail { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; background:var(--secondary-background-color,#f4f5f7); border-radius:11px; padding:11px 12px; margin:0 0 10px; }
+    .trip-entry-detail>div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .trip-entry-detail small { color:var(--secondary-text-color,#68727d); font-size:.68rem; }
+    .trip-entry-detail strong { font-size:.77rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .trip-entry-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:.72rem; color:var(--secondary-text-color,#68727d); padding:12px 0 6px; }
+    .trip-entry-pagination { display:flex; gap:10px; justify-content:space-between; margin-top:10px; }
+    .trip-entry-pagination button { border:1px solid var(--divider-color,#e2e4e8); border-radius:10px; background:var(--secondary-background-color,#f4f5f7); color:inherit; font:inherit; font-size:.76rem; padding:8px 12px; cursor:pointer; }
+
     .notice { padding:10px 11px; margin-top:9px; background:var(--secondary-background-color,#f4f5f7); color:var(--secondary-text-color,#68727d); border-radius:12px; font-size:.74rem; line-height:1.4; }
     .small { font-size:.72rem; }
     .foot { text-align:right; margin-top:12px; }
@@ -675,19 +690,23 @@ const ENTITY_SLUGS = Object.freeze({
       } else {
         const rows = result.items.map((row, i) => {
           const expanded = this._tripEntryExpanded === i;
-          const time = String(row.end || "").replace("T", " ");
-          const details = expanded ? `<div class="detail">⏱️ ${esc(decimal(row.duration_minutes, "min"))} ·
-              Snitt ${esc(decimal(row.average_kmh, "km/h"))} · Max ${esc(decimal(row.top_kmh, "km/h"))} ·
-              Beräknad kostnad ${esc(kroner(row.estimated_cost))}</div>` : "";
-          return `<div class="expense-item"><button type="button" data-trip-item="${i}" aria-expanded="${expanded}"
-            style="width:100%;display:flex;justify-content:space-between;align-items:center;text-align:left;background:transparent;border:0;color:inherit;padding:5px 0;cursor:pointer">
-            <span>${esc(time)} · ${esc(decimal(row.distance_km, "km"))}</span>
-            <span aria-hidden="true">${expanded ? "⌃" : "⌄"}</span></button>${details}</div>`;
+          const end = String(row.end || "");
+          const time = end.slice(0, 10) + " · " + end.slice(11, 16);
+          const details = expanded ? `<div class="trip-entry-detail">
+            <div><small>Restid</small><strong>${esc(decimal(row.duration_minutes, "min"))}</strong></div>
+            <div><small>Medelhastighet</small><strong>${esc(decimal(row.average_kmh, "km/h"))}</strong></div>
+            <div><small>Maxhastighet</small><strong>${esc(decimal(row.top_kmh, "km/h"))}</strong></div>
+            <div><small>Beräknad kostnad</small><strong>${esc(kroner(row.estimated_cost))}</strong></div>
+          </div>` : "";
+          return `<div class="trip-entry"><button type="button" data-trip-item="${i}" aria-expanded="${expanded}"
+            >
+            <span>${esc(time)}</span>
+            <span><strong>${esc(decimal(row.distance_km, "km"))}</strong> &nbsp; <span aria-hidden="true">${expanded ? "⌃" : "⌄"}</span></span></button>${details}</div>`;
         }).join("");
         const prev = result.page > 1 ? `<button type="button" data-trip-page="${result.page - 1}">← Föregående</button>` : "";
         const next = result.has_more ? `<button type="button" data-trip-page="${result.page + 1}">Nästa →</button>` : "";
-        body = `<div class="muted">${result.total} resor · sida ${result.page}</div>${rows}
-          <div class="range-actions">${prev}${next}</div>`;
+        body = `<div class="trip-entry-toolbar"><span>${result.total} resor</span><span>Sida ${result.page}</span></div>${rows}
+          <div class="trip-entry-pagination">${prev}${next}</div>`;
       }
       return header + `<div class="trip-graph-body">${body}</div></div>`;
     }
