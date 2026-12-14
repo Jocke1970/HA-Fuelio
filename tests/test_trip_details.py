@@ -50,7 +50,7 @@ def fixture():
         "StartLat", "StartLong", "TripNote", "guid"
     ], [
         "2026-12-13 09:00", "2026-12-13 09:25", "18000", "1500", "23.5",
-        "43.2", "95", "SECRET HOME", "SECRET OFFICE", "55.1", "12.2",
+        "12", "25", "SECRET HOME", "SECRET OFFICE", "55.1", "12.2",
         "PRIVATE NOTE", "secret-guid",
     ], [
         "2026-12-12 08:00", "2026-12-12 08:12", "5000", "720", "10",
@@ -72,7 +72,9 @@ class TripDetailsTests(unittest.TestCase):
         self.assertEqual(rows[0]["duration_minutes"], 25)
         self.assertEqual(rows[0]["estimated_cost"], 23.5)
         self.assertEqual(rows[0]["average_kmh"], 43.2)
-        self.assertEqual(rows[0]["top_kmh"], 95)
+        # 18 km / 25 min = 43.2 km/h; raw TripAvgSpeed is 12 m/s.
+        self.assertAlmostEqual(rows[0]["distance_km"] / (rows[0]["duration_minutes"] / 60), rows[0]["average_kmh"], places=1)
+        self.assertEqual(rows[0]["top_kmh"], 90.0)
         self.assertTrue(rows[0]["end"].startswith("2026-12-13"))
         response = trips.trip_page(rows, "2026-12")
         self.assertEqual(response["total"], 2)
