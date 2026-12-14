@@ -341,7 +341,7 @@ const ENTITY_SLUGS = Object.freeze({
           return;
         }
         const tripEntriesToggle = event.target.closest?.("[data-trip-entries-toggle]");
-        if (tripEntriesToggle) {
+        if (tripEntriesToggle?.dataset && Object.prototype.hasOwnProperty.call(tripEntriesToggle.dataset, "tripEntriesToggle")) {
           this._tripEntriesOpen = !this._tripEntriesOpen;
           if (this._tripEntriesOpen) {
             void this._loadTripEntries(1);
@@ -357,7 +357,7 @@ const ENTITY_SLUGS = Object.freeze({
           return;
         }
         const tripEntryRow = event.target.closest?.("[data-trip-item]");
-        if (tripEntryRow?.dataset?.tripItem !== undefined) {
+        if (tripEntryRow?.dataset && Object.prototype.hasOwnProperty.call(tripEntryRow.dataset, "tripItem")) {
           const index = Number(tripEntryRow.dataset.tripItem);
           this._tripEntryExpanded = this._tripEntryExpanded === index ? null : index;
           this._render();
