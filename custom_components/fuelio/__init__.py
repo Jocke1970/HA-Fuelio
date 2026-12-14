@@ -390,7 +390,7 @@ class FuelioTripDetailsView(HomeAssistantView):
     async def get(self, request):
         from aiohttp import web
 
-        entry_id = request.query.get("entry_id", "")
+        entity_id = request.query.get("entity_id", "")
         month = request.query.get("month", "")
         raw_page = request.query.get("page", "1")
         if not MONTH_PATTERN.fullmatch(month) or not raw_page.isascii() or not raw_page.isdecimal():
@@ -398,7 +398,13 @@ class FuelioTripDetailsView(HomeAssistantView):
         page = int(raw_page)
         if not 1 <= page <= 10000:
             raise web.HTTPBadRequest(text="Page out of range")
-        coordinator = self.hass.data.get(DOMAIN, {}).get(entry_id)
+        # Resolve the selected summary sensor in HA's authoritative registry.
+        # This preserves per-vehicle isolation without relying on localized
+        # entity names, user-supplied entry IDs or frontend registry metadata.
+        registered = er.async_get(self.hass).async_get(entity_id)
+        if not registered or registered.platform != DOMAIN or not registered.config_entry_id:
+            raise web.HTTPNotFound(text="Fuelio sensor not available")
+        coordinator = self.hass.data.get(DOMAIN, {}).get(registered.config_entry_id)
         if not isinstance(coordinator, FuelioCoordinator):
             raise web.HTTPNotFound(text="Fuelio entry not available")
         try:
