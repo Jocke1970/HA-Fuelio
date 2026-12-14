@@ -2,12 +2,14 @@
 from __future__ import annotations
 
 from datetime import timedelta
+from collections import OrderedDict
+import asyncio
 import logging
 from pathlib import Path
 
 import voluptuous as vol
 
-from homeassistant.components.http import StaticPathConfig
+from homeassistant.components.http import StaticPathConfig, HomeAssistantView
 from homeassistant.config_entries import ConfigEntry
 from homeassistant.core import HomeAssistant, ServiceCall
 from homeassistant.exceptions import ServiceValidationError
@@ -29,6 +31,7 @@ from .const import (
     SERVICE_CALIBRATE_RANGE,
     SERVICE_CLEAR_RANGE_CALIBRATION,
 )
+from .trip_details import MONTH_PATTERN, read_trip_month, trip_page
 from .parser import (
     FuelioSnapshot,
     apply_fuel_left_calibration,
@@ -49,6 +52,8 @@ I18N_DIR = Path(__file__).parent / "www" / "i18n"
 FRONTEND_REGISTERED = "_frontend_registered"
 SERVICES_REGISTERED = "_services_registered"
 CALIBRATION_STORE_VERSION = 1
+TRIP_DETAILS_VIEW_REGISTERED = "_trip_details_view_registered"
+TRIP_CACHE_MONTHS = 3
 
 
 class FuelioCoordinator(DataUpdateCoordinator[FuelioSnapshot]):
@@ -59,12 +64,36 @@ class FuelioCoordinator(DataUpdateCoordinator[FuelioSnapshot]):
         self.path = path
         self.entry_id = entry_id
         self._raw_snapshot: FuelioSnapshot | None = None
+        self._trip_cache: OrderedDict[str, tuple[tuple[int, int], tuple[dict, ...]]] = OrderedDict()
+        self._trip_cache_lock = asyncio.Lock()
         self._calibration: dict | None = None
         self._calibration_store = Store(
             hass,
             CALIBRATION_STORE_VERSION,
             f"{DOMAIN}.range_calibration.{entry_id}",
         )
+
+    async def async_trip_page(self, month: str, page: int) -> dict:
+        """Fetch a page without copying individual trips to Recorder states."""
+        if not MONTH_PATTERN.fullmatch(month) or not 1 <= page <= 10000:
+            raise ValueError("Invalid trip query")
+        async with self._trip_cache_lock:
+            # mtime+size is a quick check; if rclone refreshes in place the
+            # mtime changes and the cached month is invalidated.
+            stat = await self.hass.async_add_executor_job(Path(self.path).stat)
+            stamp = (stat.st_mtime_ns, stat.st_size)
+            cached = self._trip_cache.get(month)
+            if cached is None or cached[0] != stamp:
+                rows = await self.hass.async_add_executor_job(read_trip_month, self.path, month)
+                self._trip_cache[month] = (stamp, rows)
+            else:
+                rows = cached[1]
+            self._trip_cache.move_to_end(month)
+            while len(self._trip_cache) > TRIP_CACHE_MONTHS:
+                self._trip_cache.popitem(last=False)
+            result = trip_page(rows, month, page)
+            result["cache_months"] = len(self._trip_cache)
+            return result
 
     async def async_initialize(self) -> None:
         """Load an HA-local calibration before the first coordinator refresh."""
@@ -347,9 +376,45 @@ async def _async_register_services(hass: HomeAssistant) -> None:
     domain_data[SERVICES_REGISTERED] = True
 
 
+
+class FuelioTripDetailsView(HomeAssistantView):
+    """Authenticated read-only endpoint for one vehicle's bounded trip pages."""
+
+    url = "/api/fuelio/trips"
+    name = "api:fuelio:trips"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def get(self, request):
+        from aiohttp import web
+
+        entry_id = request.query.get("entry_id", "")
+        month = request.query.get("month", "")
+        raw_page = request.query.get("page", "1")
+        if not MONTH_PATTERN.fullmatch(month) or not raw_page.isascii() or not raw_page.isdecimal():
+            raise web.HTTPBadRequest(text="Invalid month or page")
+        page = int(raw_page)
+        if not 1 <= page <= 10000:
+            raise web.HTTPBadRequest(text="Page out of range")
+        coordinator = self.hass.data.get(DOMAIN, {}).get(entry_id)
+        if not isinstance(coordinator, FuelioCoordinator):
+            raise web.HTTPNotFound(text="Fuelio entry not available")
+        try:
+            response = await coordinator.async_trip_page(month, page)
+        except (OSError, ValueError):
+            raise web.HTTPServiceUnavailable(text="Fuelio ZIP unavailable or invalid") from None
+        return self.json(response)
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Set up integration-global resources and services."""
     await _async_register_services(hass)
+    domain_data = hass.data.setdefault(DOMAIN, {})
+    if not domain_data.get(TRIP_DETAILS_VIEW_REGISTERED):
+        hass.http.register_view(FuelioTripDetailsView(hass))
+        domain_data[TRIP_DETAILS_VIEW_REGISTERED] = True
     return True
 
 
