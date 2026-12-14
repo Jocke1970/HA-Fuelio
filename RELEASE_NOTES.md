@@ -1,3 +1,10 @@
+# HA-Fuelio 2026.12.0b7 – correct trip speed units 🚗
+
+- Convert `TripAvgSpeed` and `TripTopSpeed` from Fuelio's stored **m/s** values to **km/h** in the on-demand trip-details API (multiply by 3.6).
+- Verified against the uploaded vehicle-2 Fuelio ZIP: reported TripAvgSpeed matches TripDist / TripDuration when converted.
+- Synthetic regression confirms 18 km in 25 min is 43.2 km/h from raw 12 m/s; top speed 25 m/s displays as 90 km/h.
+- No changes to the ZIP, existing aggregate trip statistics, navigation, cache, individual trip UI, or stable `main` branch.
+
 # HA-Fuelio 2026.12.0b6 – compact individual trip cards 🚙
 
 - Fix narrow-dashboard layout: individual trip rows no longer reuse the three-column expense CSS grid, which forced dates and distances into single-word vertical wrapping.
