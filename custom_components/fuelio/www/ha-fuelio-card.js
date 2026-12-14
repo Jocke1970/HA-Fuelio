@@ -627,7 +627,7 @@ const ENTITY_SLUGS = Object.freeze({
     }
     async _loadTripEntries(page = 1) {
       const month = this._tripMonth;
-      if (!this._tripEntriesOpen || !/^\\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ""))) return;
+      if (!this._tripEntriesOpen || !/^\d{4}-(0[1-9]|1[0-2])$/.test(String(month || ""))) return;
       const token = ++this._tripEntriesToken;
       this._tripEntriesBusy = true;
       this._tripEntriesError = "";
