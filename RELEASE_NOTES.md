@@ -1,3 +1,11 @@
+# HA-Fuelio 2026.12.0b6 – compact individual trip cards 🚙
+
+- Fix narrow-dashboard layout: individual trip rows no longer reuse the three-column expense CSS grid, which forced dates and distances into single-word vertical wrapping.
+- Give trip entries dedicated compact full-width flex rows, left-aligned timestamps, right-aligned distance and expansion chevrons, consistent separators, and clearer page navigation.
+- Expanded trips now have a two-column detail grid for duration, average/maximum speed, and estimated cost; no additional backend data is exposed.
+- Add regression checks that forbid the expense-grid markup in the trip section.
+- Preserve the already-live-verified 34 December trips, 30-per-page API, privacy filtering, read-only ZIP loading, existing dashboards and stable main branch.
+
 # HA-Fuelio 2026.12.0b5 🚗📊
 
 - New on-demand individual trip details under the existing **Resestatistik** desktop expander: selected month, date/time, distance, duration, average and maximum speed, estimated cost, and paging.
