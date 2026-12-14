@@ -53,8 +53,10 @@ def project_trip_month(text: str, month: str, *, today: date | None = None) -> t
             "end": end.isoformat(timespec="minutes"),
             "distance_km": _round(dist / 1000, 3),
             "duration_minutes": _round(duration / 60, 1),
-            "average_kmh": _round(avg, 1),
-            "top_kmh": _round(top, 1),
+            # Fuelio stores TripAvgSpeed / TripTopSpeed in m/s even in
+            # metric exports. Convert at the API boundary, not in the ZIP.
+            "average_kmh": _round(avg * Decimal("3.6") if avg is not None else None, 1),
+            "top_kmh": _round(top * Decimal("3.6") if top is not None else None, 1),
             "estimated_cost": _round(cost),
         })
     # Stable latest-first order; same timestamps keep Fuelio's original order.
