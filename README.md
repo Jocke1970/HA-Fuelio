@@ -1,8 +1,8 @@
 # HA-Fuelio 🚙
 
-Fuelio-source-read-only Home Assistant integration for [Fuelio](https://www.fuel.io/). **Latest beta candidate: `2026.12.0b9` (promoted through `dev → beta` after CI); stable remains `2026.11.2` on `main`.** Development is gated `dev → beta → main`; `2026.11.2` is the current stable release after live Home Assistant validation of the OBD fuel-left calibration, bilingual UI, optional calendar configuration and existing dashboard/data flow.
+Fuelio-source-read-only Home Assistant integration for [Fuelio](https://www.fuel.io/). **Latest beta candidate: `2026.12.0b10` (promoted through `dev → beta` after CI); stable remains `2026.11.2` on `main`.** Development is gated `dev → beta → main`; `2026.11.2` is the current stable release after live Home Assistant validation of the OBD fuel-left calibration, bilingual UI, optional calendar configuration and existing dashboard/data flow.
 
-## Features and data contract (2026.12.0b9)
+## Features and data contract (2026.12.0b10)
 
 - Imports a **local**, single-vehicle, metric Fuelio sync CSV ZIP (`Vehicle`, `Log`, optional `CostCategories`, `Costs`, `TripLog`) about every five minutes. Read-only: never writes to the ZIP or Fuelio. Built-in Google Drive retrieval is **not implemented**; an external rclone workflow can keep this local ZIP current.
 - **Bilingual integration UI (English/Swedish):** config flow, options, sensor friendly names, services and both bundled dashboard cards follow the Home Assistant/browser language. Backend aggregate data stays language-neutral where practical.
@@ -43,7 +43,7 @@ For detailed fields see [analytics schema](docs/analytics-schema.md), [calendar 
 
 Open **Settings → Devices & services → Fuelio → Configure** to enable or disable the optional Fuelio calendar. Existing installations default to **enabled**, preserving the previous calendar behavior. Disabling the calendar removes only the calendar platform after reload; sensor and dashboard data remain unchanged.
 
-### On-demand individual trip details (2026.12.0b5–b9)
+### On-demand individual trip details (2026.12.0b5–b10)
 
 **b8:** The individual trip list now inserts ISO-week and calendar-day separators. Both show total trips, distance and duration across the **entire selected month**, including trips on other API pages; a week spanning two months shows only the portion in the current month. Each trip row now shows just the time under its day heading. The backend adds groups.weeks and groups.days to the authenticated API response (existing items unchanged). Summaries never persist to Recorder and exclude GPS and addresses.
 
@@ -55,6 +55,10 @@ Only start/end timestamps, distance, duration, average/max speed and estimated c
 ### Premium trip display & optional start/stop labels (2026.12.0b9)
 
 The desktop card's nested trip view now has compact icons, improved day/week separators, human-readable duration labels (e.g. 6 h 38 min), and a start/stop timeline for Fuelio's existing StartName / EndName fields. These fields contain user-entered place names or addresses, not guaranteed geocoded addresses. The feature is **opt-in**: set `show_trip_locations: true` on your `custom:ha-fuelio-card` configuration to request/display them. When unset/false, the API omits location fields by default. Names are normalized to 140 characters and escaped for display. Location-enabled months occupy distinct RAM cache entries; no place names are written to sensors, Recorder, or persistent files. The authenticated endpoint now supports `include_locations=1`; this optional feature can be requested by other authenticated Home Assistant users who can access that endpoint, so only enable it in trusted installations. GPS coordinates, tracks and route geometry remain excluded.
+
+### Chronological trip journey (2026.12.0b10)
+
+Expanded trips now show **start time and optional StartName → travel metrics → end time and optional EndName**, in one compact bordered journey panel. The existing collapsed trip row still shows the arrival time and distance. Start/end times come directly from the ZIP's StartDate/EndDate fields; missing start times display an em dash rather than inferring a time, and overnight starts include their full calendar date. Long location names remain escaped and wrap inside the panel. Keep `show_trip_locations: true` to display addresses; without it the view still shows start and end times. This release only changes the desktop card's journey presentation and tests; no backend/data/API migration.
 
 ## Install or upgrade
 
