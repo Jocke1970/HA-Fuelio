@@ -78,6 +78,10 @@ class TripDetailsTests(unittest.TestCase):
         self.assertTrue(rows[0]["end"].startswith("2026-12-13"))
         response = trips.trip_page(rows, "2026-12")
         self.assertEqual(response["total"], 2)
+        self.assertEqual(response["groups"]["weeks"]["2026-W50"]["count"], 2)
+        self.assertEqual(response["groups"]["weeks"]["2026-W50"]["distance_km"], 23.0)
+        self.assertEqual(response["groups"]["weeks"]["2026-W50"]["duration_minutes"], 37.0)
+        self.assertEqual(response["groups"]["days"]["2026-12-13"]["count"], 1)
         self.assertFalse(response["has_more"])
         for secret in ("SECRET", "PRIVATE", "secret-guid", "55.1", "12.2", "VIN", "StartName", "TripNote"):
             self.assertNotIn(secret, str(response))
@@ -102,6 +106,11 @@ class TripDetailsTests(unittest.TestCase):
             self.assertEqual(set(Path(folder).iterdir()), {filename})
             self.assertEqual(trips.trip_page(tuple(rows * 20), "2026-12", 1)["page_size"], 30)
             self.assertEqual(len(trips.trip_page(tuple(rows * 20), "2026-12", 2)["items"]), 10)
+            # Group totals must cover the entire month, not only the 30-item page.
+            page2 = trips.trip_page(tuple(rows * 20), "2026-12", 2)
+            self.assertEqual(page2["groups"]["weeks"]["2026-W50"]["count"], 40)
+            self.assertEqual(page2["groups"]["weeks"]["2026-W50"]["distance_km"], 460.0)
+            self.assertEqual(page2["groups"]["days"]["2026-12-13"]["count"], 20)
 
 
 if __name__ == "__main__":
