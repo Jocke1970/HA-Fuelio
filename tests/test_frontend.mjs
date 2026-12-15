@@ -215,7 +215,7 @@ assert.match(card.shadowRoot.innerHTML, /25 min/);
 card._tripEntryExpanded = 0;
 card._render();
 assert.ok(card.shadowRoot.innerHTML.includes("93 km/h"));
-assert.match(card.shadowRoot.innerHTML, /class="trip-entry-detail"/);
+assert.match(card.shadowRoot.innerHTML, /class="trip-journey-grid"/);
 assert.match(card.shadowRoot.innerHTML, /Medelhastighet/);
 assert.ok(tripRequests[0].url.includes("include_locations=0"));
 assert.match(card.shadowRoot.innerHTML, /⏱️ Restid/);
@@ -233,7 +233,7 @@ card.hass = { states, callApi: async (method, url) => {
   return {month: "2026-09", page: 1, total: 1, has_more: false,
     groups: {weeks: {"2026-W38": {count:1,distance_km:18.6,duration_minutes:25}},
       days: {"2026-09-18": {count:1,distance_km:18.6,duration_minutes:25}}},
-    items: [{end:"2026-09-18T08:05", distance_km:18.6, duration_minutes:25,
+    items: [{start:"2026-09-18T07:40", end:"2026-09-18T08:05", distance_km:18.6, duration_minutes:25,
       average_kmh:44.6, top_kmh:93, estimated_cost:21,
       start_place:"<img src=x onerror=alert(1)>", end_place:"Office Road 5"}] };
 }};
@@ -244,8 +244,24 @@ await card._loadTripEntries(1);
 assert.ok(tripRequests.at(-1).url.includes("include_locations=1"));
 card._tripEntryExpanded = 0;
 card._render();
-assert.match(card.shadowRoot.innerHTML, /trip-route-line/);
+assert.match(card.shadowRoot.innerHTML, /class="trip-journey"/);
+const fullTrip = card.shadowRoot.innerHTML;
+assert.ok(fullTrip.indexOf('trip-journey-start') < fullTrip.indexOf('trip-journey-metrics'));
+assert.ok(fullTrip.indexOf('trip-journey-metrics') < fullTrip.indexOf('trip-journey-end'));
+assert.match(fullTrip, /Start <b>07:40<\/b>/);
+assert.match(fullTrip, /Stopp <b>08:05<\/b>/);
+assert.equal((fullTrip.match(/class="trip-journey-metrics"/g) || []).length, 1);
+assert.doesNotMatch(fullTrip, /class="trip-entry-detail"/);
 assert.match(card.shadowRoot.innerHTML, /Office Road 5/);
 assert.match(card.shadowRoot.innerHTML, /&lt;img src=x onerror=alert\(1\)&gt;/);
 assert.doesNotMatch(card.shadowRoot.innerHTML, /<img src=x/);
+assert.match(fullTrip, /Office Road 5/);
+// Midnight rollover displays the calendar date with the start time.
+card._tripEntriesData.items[0].start = "2026-09-17T23:40";
+card._render();
+assert.match(card.shadowRoot.innerHTML, /Start <b>2026-09-17 · 23:40<\/b>/);
+card._tripEntriesData.items[0].start = null;
+card._render();
+assert.match(card.shadowRoot.innerHTML, /Start <b>—<\/b>/);
+
 console.log("PASS: Fuelio frontend config, escaping, rendering, calibration modal, month selector and accordion");
