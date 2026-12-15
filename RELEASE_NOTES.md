@@ -1,3 +1,12 @@
+# HA-Fuelio 2026.12.0b10 – chronological trip journey 🚗🧭
+
+- Rework expanded individual trips into a single compact **Start time + address → trip metrics → Stop time + address** layout, with subtle dividers.
+- Show StartDate and EndDate times beside their respective location labels, never infer missing start time; display the calendar date where a trip crosses midnight.
+- Keep the existing collapsed row's distance/time for quick scanning. Reuse existing trip duration, average/maximum speed, and estimated cost without duplicating distance in the expanded panel.
+- Optional place labels still require `show_trip_locations: true`; when disabled, start/stop times remain visible without addresses.
+- All existing page/week/day summaries, RAM cache, authenticated API, HTML escaping, read-only ZIP and existing sensors remain unchanged. No new location exposure or Recorder data.
+- Frontend tests verify chronological DOM order, normal and overnight times, missing start times, private labels and HTML escaping. Main stays untouched.
+
 # HA-Fuelio 2026.12.0b9 – Premium trip details & opt-in start/stop labels 🚙📍
 
 - Improve the existing nested Resestatistik trip-history UI: subtle icons for week, day, time, distance and trip metrics, plus a compact start → stop timeline.
