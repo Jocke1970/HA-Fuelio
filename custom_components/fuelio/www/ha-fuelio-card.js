@@ -1,8 +1,8 @@
-/* HA-Fuelio Card 2026.12.0b9 — current-tank range calibration and interactive SVG charts. */
+/* HA-Fuelio Card 2026.12.0b10 — current-tank range calibration and interactive SVG charts. */
 (() => {
   "use strict";
   const UI_LANGUAGE = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "sv-SE";
-  const CARD_VERSION = "2026.12.0b9";
+  const CARD_VERSION = "2026.12.0b10";
   const fmt = new Intl.NumberFormat(UI_LANGUAGE, { maximumFractionDigits: 2 });
   const money = new Intl.NumberFormat(UI_LANGUAGE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // Home Assistant derives entity IDs from display names, NOT description.key.
@@ -70,7 +70,7 @@ const ENTITY_SLUGS = Object.freeze({
     waitingCards.add(card);
     if (localeRequested) return;
     localeRequested = true;
-    import("/fuelio/fuelio-i18n.js?v=2026.12.0b9")
+    import("/fuelio/fuelio-i18n.js?v=2026.12.0b10")
       .then(({ loadTranslator }) => loadTranslator(UI_LANGUAGE))
       .then((loaded) => {
         translator = loaded;
@@ -186,6 +186,18 @@ const ENTITY_SLUGS = Object.freeze({
     .trip-group-week { border-left:3px solid var(--primary-color,#03a9f4); }
     .trip-group-week strong,.trip-group-day strong { display:flex; align-items:center; gap:5px; }
     .trip-group-total { max-width:60%; }
+    .trip-journey { margin:0 0 10px; padding:10px 12px; border:1px solid var(--divider-color,#e2e4e8); border-radius:12px; min-width:0; }
+    .trip-journey-stop { display:flex; align-items:flex-start; gap:9px; min-width:0; padding:2px 0; }
+    .trip-journey-marker { width:21px; flex:0 0 21px; text-align:center; font-size:.88rem; line-height:1.55; }
+    .trip-journey-text { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .trip-journey-label { font-size:.72rem; color:var(--secondary-text-color,#68727d); display:flex; align-items:baseline; gap:9px; }
+    .trip-journey-label b { font-size:.8rem; color:var(--primary-text-color,#202124); white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .trip-journey-address { font-size:.77rem; font-weight:750; line-height:1.5; overflow-wrap:anywhere; }
+    .trip-journey-metrics { border-top:1px solid var(--divider-color,#e2e4e8); border-bottom:1px solid var(--divider-color,#e2e4e8); margin:10px 0; padding:10px 0; }
+    .trip-journey-grid { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:11px 12px; padding:10px 11px; background:var(--secondary-background-color,#f4f5f7); border-radius:10px; }
+    .trip-journey-grid>div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .trip-journey-grid small { font-size:.68rem; color:var(--secondary-text-color,#68727d); }
+    .trip-journey-grid strong { font-size:.77rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
     .trip-route { display:flex; flex-direction:column; padding:11px 12px; margin:0 0 8px; border:1px solid var(--divider-color,#e2e4e8); border-radius:11px; gap:2px; min-width:0; }
     .trip-place { display:flex; align-items:flex-start; gap:10px; min-width:0; }
     .trip-place>div { display:flex; flex-direction:column; gap:4px; min-width:0; }
@@ -754,22 +766,43 @@ const ENTITY_SLUGS = Object.freeze({
             : "";
           previousWeek = weekKey;
           previousDay = dayKey;
-          const places = expanded && this._config.show_trip_locations === true
-            ? `<div class="trip-route">
-              <div class="trip-place"><span class="trip-route-icon">📍</span><div><small>Start</small><strong>${esc(row.start_place || "Okänd startplats")}</strong></div></div>
-              <div class="trip-route-line" aria-hidden="true"></div>
-              <div class="trip-place"><span class="trip-route-icon">🏁</span><div><small>Stopp</small><strong>${esc(row.end_place || "Okänd slutplats")}</strong></div></div>
-            </div>` : "";
-          const details = expanded ? `<div class="trip-entry-detail">
-            <div><small>⏱️ Restid</small><strong>${esc(this._tripDurationLabel(row.duration_minutes))}</strong></div>
-            <div><small>🚙 Medelhastighet</small><strong>${esc(decimal(row.average_kmh, "km/h"))}</strong></div>
-            <div><small>🏎️ Maxhastighet</small><strong>${esc(decimal(row.top_kmh, "km/h"))}</strong></div>
-            <div><small>💳 Beräknad kostnad</small><strong>${esc(kroner(row.estimated_cost))}</strong></div>
+          const showPlaces = this._config.show_trip_locations === true;
+          const startValue = String(row.start || "");
+          const startClock = /^\d{2}:\d{2}$/.test(startValue.slice(11, 16)) ? startValue.slice(11, 16) : "—";
+          const endClock = /^\d{2}:\d{2}$/.test(end.slice(11, 16)) ? end.slice(11, 16) : "—";
+          // Preserve the date for journeys crossing midnight.
+          const clockLabel = (value, clock) => value.slice(0, 10) && value.slice(0, 10) !== dayKey
+            ? value.slice(0, 10) + " · " + clock : clock;
+          const place = (name, fallback) => showPlaces
+            ? `<strong class="trip-journey-address">${esc(name || fallback)}</strong>` : "";
+          const journey = expanded ? `<div class="trip-journey">
+            <div class="trip-journey-stop trip-journey-start">
+              <span class="trip-journey-marker" aria-hidden="true">📍</span>
+              <div class="trip-journey-text">
+                <span class="trip-journey-label">Start <b>${esc(clockLabel(startValue, startClock))}</b></span>
+                ${place(row.start_place, "Okänd startplats")}
+              </div>
+            </div>
+            <div class="trip-journey-metrics">
+              <div class="trip-journey-grid">
+                <div><small>⏱️ Restid</small><strong>${esc(this._tripDurationLabel(row.duration_minutes))}</strong></div>
+                <div><small>🚙 Medelhastighet</small><strong>${esc(decimal(row.average_kmh, "km/h"))}</strong></div>
+                <div><small>🏎️ Maxhastighet</small><strong>${esc(decimal(row.top_kmh, "km/h"))}</strong></div>
+                <div><small>💳 Beräknad kostnad</small><strong>${esc(kroner(row.estimated_cost))}</strong></div>
+              </div>
+            </div>
+            <div class="trip-journey-stop trip-journey-end">
+              <span class="trip-journey-marker" aria-hidden="true">🏁</span>
+              <div class="trip-journey-text">
+                <span class="trip-journey-label">Stopp <b>${esc(clockLabel(end, endClock))}</b></span>
+                ${place(row.end_place, "Okänd slutplats")}
+              </div>
+            </div>
           </div>` : "";
           return `${weekHeader}${dayHeader}<div class="trip-entry"><button type="button" data-trip-item="${i}" aria-expanded="${expanded}"
             >
             <span class="trip-entry-time-only">🕒 ${esc(end.slice(11, 16))}</span>
-            <span>🛣️ <strong>${esc(decimal(row.distance_km, "km"))}</strong> &nbsp; <span aria-hidden="true">${expanded ? "⌃" : "⌄"}</span></span></button>${places}${details}</div>`;
+            <span>🛣️ <strong>${esc(decimal(row.distance_km, "km"))}</strong> &nbsp; <span aria-hidden="true">${expanded ? "⌃" : "⌄"}</span></span></button>${journey}</div>`;
         }).join("");
         const prev = result.page > 1 ? `<button type="button" data-trip-page="${result.page - 1}">← Föregående</button>` : "";
         const next = result.has_more ? `<button type="button" data-trip-page="${result.page + 1}">Nästa →</button>` : "";
