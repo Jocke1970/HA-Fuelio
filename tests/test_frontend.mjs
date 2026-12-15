@@ -187,7 +187,9 @@ assert.doesNotMatch(card.shadowRoot.innerHTML, /<script>invalid<\/script>/);
 const tripRequests = [];
 card.hass = { states, callApi: async (method, url) => {
   tripRequests.push({ method, url });
-  return { month: "2026-09", page: 1, page_size: 30, total: 1, has_more: false, items: [
+  return { month: "2026-09", page: 1, page_size: 30, total: 1, has_more: false,
+    groups: { weeks: { "2026-W38": { count: 1, distance_km: 18.6, duration_minutes: 25 } },
+      days: { "2026-09-18": { count: 1, distance_km: 18.6, duration_minutes: 25 } } }, items: [
     { start: "2026-09-18T07:40", end: "2026-09-18T08:05", distance_km: 18.6,
       duration_minutes: 25, average_kmh: 44.6, top_kmh: 93, estimated_cost: 21 }
   ] };
@@ -206,6 +208,10 @@ assert.match(card.shadowRoot.innerHTML, /class="trip-entry"/);
 assert.match(card.shadowRoot.innerHTML, /class="trip-entry-button"|data-trip-item="0"/);
 assert.doesNotMatch(card.shadowRoot.innerHTML, /<div class="expense-item"><button type="button" data-trip-item/);
 assert.match(card.shadowRoot.innerHTML, /trip-entry-pagination/);
+assert.match(card.shadowRoot.innerHTML, /Vecka 38/);
+assert.match(card.shadowRoot.innerHTML, /trip-group-day/);
+assert.match(card.shadowRoot.innerHTML, /1 resa/);
+assert.match(card.shadowRoot.innerHTML, /25 min/);
 card._tripEntryExpanded = 0;
 card._render();
 assert.ok(card.shadowRoot.innerHTML.includes("93 km/h"));
