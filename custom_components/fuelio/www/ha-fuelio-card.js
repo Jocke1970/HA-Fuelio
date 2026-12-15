@@ -715,7 +715,7 @@ const ENTITY_SLUGS = Object.freeze({
           const time = end.slice(0, 10) + " · " + end.slice(11, 16);
           const dayKey = end.slice(0, 10);
           const day = new Date(dayKey + "T12:00:00Z");
-          const validDay = /^\\d{4}-\\d{2}-\\d{2}$/.test(dayKey) && !Number.isNaN(day.getTime());
+          const validDay = /^\d{4}-\d{2}-\d{2}$/.test(dayKey) && !Number.isNaN(day.getTime());
           const weekKey = validDay ? isoWeek(day) : "";
           const weekSummary = result.groups?.weeks?.[weekKey];
           const daySummary = result.groups?.days?.[dayKey];
@@ -725,7 +725,7 @@ const ENTITY_SLUGS = Object.freeze({
               esc(totals(weekSummary)) + '</span></div>'
             : "";
           const dayLabel = validDay
-            ? new Intl.DateTimeFormat(UI_LANGUAGE, { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" }).format(day).replace(/\\./g, "")
+            ? new Intl.DateTimeFormat(UI_LANGUAGE, { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" }).format(day).replace(/\./g, "")
             : dayKey;
           const dayHeader = dayKey !== previousDay
             ? '<div class="trip-group-day"><strong>' + esc(dayLabel) + '</strong><span class="trip-group-total">' +
