@@ -86,6 +86,21 @@ class TripDetailsTests(unittest.TestCase):
         for secret in ("SECRET", "PRIVATE", "secret-guid", "55.1", "12.2", "VIN", "StartName", "TripNote"):
             self.assertNotIn(secret, str(response))
 
+    def test_opt_in_places_and_label_sanitization(self):
+        # Location labels are sensitive and absent by default.
+        default = trips.project_trip_month(fixture(), "2026-12", today=date(2026, 12, 14))
+        self.assertNotIn("start_place", default[0])
+        included = trips.project_trip_month(
+            fixture(), "2026-12", today=date(2026, 12, 14), include_locations=True
+        )
+        self.assertEqual(included[0]["start_place"], "SECRET HOME")
+        self.assertEqual(included[0]["end_place"], "SECRET OFFICE")
+        self.assertNotIn("StartLat", str(included))
+        self.assertNotIn("55.1", str(included))
+        self.assertEqual(trips._place("  Main\n  Street\t12  "), "Main Street 12")
+        self.assertEqual(len(trips._place("X" * 1000)), trips.MAX_PLACE_CHARS)
+        self.assertIsNone(trips._place("   "))
+
     def test_invalid_month_pages_and_future_trips(self):
         for invalid in ("2026-00", "2026-13", "../secret", "2026-12?x=y", "x" * 1000):
             with self.assertRaises(ValueError):

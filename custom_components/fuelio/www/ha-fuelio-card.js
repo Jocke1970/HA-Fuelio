@@ -1,8 +1,8 @@
-/* HA-Fuelio Card 2026.12.0b8 — current-tank range calibration and interactive SVG charts. */
+/* HA-Fuelio Card 2026.12.0b9 — current-tank range calibration and interactive SVG charts. */
 (() => {
   "use strict";
   const UI_LANGUAGE = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "sv-SE";
-  const CARD_VERSION = "2026.12.0b8";
+  const CARD_VERSION = "2026.12.0b9";
   const fmt = new Intl.NumberFormat(UI_LANGUAGE, { maximumFractionDigits: 2 });
   const money = new Intl.NumberFormat(UI_LANGUAGE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // Home Assistant derives entity IDs from display names, NOT description.key.
@@ -70,7 +70,7 @@ const ENTITY_SLUGS = Object.freeze({
     waitingCards.add(card);
     if (localeRequested) return;
     localeRequested = true;
-    import("/fuelio/fuelio-i18n.js?v=2026.12.0b8")
+    import("/fuelio/fuelio-i18n.js?v=2026.12.0b9")
       .then(({ loadTranslator }) => loadTranslator(UI_LANGUAGE))
       .then((loaded) => {
         translator = loaded;
@@ -183,6 +183,16 @@ const ENTITY_SLUGS = Object.freeze({
     .trip-group-total { text-align:right; color:var(--secondary-text-color,#68727d); font-size:.68rem; font-variant-numeric:tabular-nums; line-height:1.45; }
     .trip-group-week .trip-group-total { max-width:58%; }
     .trip-entry-time-only { font-variant-numeric:tabular-nums; font-weight:550; }
+    .trip-group-week { border-left:3px solid var(--primary-color,#03a9f4); }
+    .trip-group-week strong,.trip-group-day strong { display:flex; align-items:center; gap:5px; }
+    .trip-group-total { max-width:60%; }
+    .trip-route { display:flex; flex-direction:column; padding:11px 12px; margin:0 0 8px; border:1px solid var(--divider-color,#e2e4e8); border-radius:11px; gap:2px; min-width:0; }
+    .trip-place { display:flex; align-items:flex-start; gap:10px; min-width:0; }
+    .trip-place>div { display:flex; flex-direction:column; gap:4px; min-width:0; }
+    .trip-place small { font-size:.68rem; color:var(--secondary-text-color,#68727d); }
+    .trip-place strong { font-size:.77rem; font-weight:700; overflow-wrap:anywhere; word-break:normal; line-height:1.45; }
+    .trip-route-icon { width:20px; flex:0 0 20px; text-align:center; }
+    .trip-route-line { height:13px; border-left:2px dotted var(--divider-color,#b8c2ca); margin-left:9px; }
     .trip-entry-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:.72rem; color:var(--secondary-text-color,#68727d); padding:12px 0 6px; }
     .trip-entry-pagination { display:flex; gap:10px; justify-content:space-between; margin-top:10px; }
     .trip-entry-pagination button { border:1px solid var(--divider-color,#e2e4e8); border-radius:10px; background:var(--secondary-background-color,#f4f5f7); color:inherit; font:inherit; font-size:.76rem; padding:8px 12px; cursor:pointer; }
@@ -560,6 +570,9 @@ const ENTITY_SLUGS = Object.freeze({
            !/^sensor\.[a-z0-9_]+$/.test(config.expense_details_entity))) {
         throw new Error("Fuelio Card: expense_details_entity must be a sensor entity ID");
       }
+      if (config.show_trip_locations !== undefined && typeof config.show_trip_locations !== "boolean") {
+        throw new Error("Fuelio Card: show_trip_locations must be true or false");
+      }
       this._config = { ...config };
       this._prefix = config.entity.slice(0, -"monthly_cost_breakdown".length);
       this._signature = null;
@@ -658,7 +671,8 @@ const ENTITY_SLUGS = Object.freeze({
       try {
         if (typeof this._hass?.callApi !== "function") throw new Error("Home Assistant API unavailable");
         const query = "fuelio/trips?entity_id=" + encodeURIComponent(this._config.entity) +
-          "&month=" + encodeURIComponent(month) + "&page=" + page;
+          "&month=" + encodeURIComponent(month) + "&page=" + page +
+          "&include_locations=" + (this._config.show_trip_locations === true ? "1" : "0");
         const result = await this._hass.callApi("GET", query);
         if (token !== this._tripEntriesToken || !this._tripEntriesOpen) return;
         if (!result || !Array.isArray(result.items) || result.month !== month) {
@@ -676,6 +690,13 @@ const ENTITY_SLUGS = Object.freeze({
           this._render();
         }
       }
+    }
+    _tripDurationLabel(minutes) {
+      const value = Number(minutes);
+      if (!Number.isFinite(value) || value < 0) return "—";
+      const rounded = Math.round(value);
+      if (rounded < 60) return rounded + " min";
+      return Math.floor(rounded / 60) + " h " + String(rounded % 60).padStart(2, "0") + " min";
     }
     _tripEntriesPanel() {
       const month = this._tripMonth;
@@ -707,7 +728,7 @@ const ENTITY_SLUGS = Object.freeze({
         const totals = (summary) => summary
           ? summary.count + " " + (summary.count === 1 ? "resa" : "resor") +
             " · " + decimal(summary.distance_km, "km") +
-            " · " + decimal(summary.duration_minutes, "min")
+            " · " + this._tripDurationLabel(summary.duration_minutes)
           : "Summering saknas";
         const rows = result.items.map((row, i) => {
           const expanded = this._tripEntryExpanded === i;
@@ -720,7 +741,7 @@ const ENTITY_SLUGS = Object.freeze({
           const weekSummary = result.groups?.weeks?.[weekKey];
           const daySummary = result.groups?.days?.[dayKey];
           const weekHeader = weekKey && weekKey !== previousWeek
-            ? '<div class="trip-group-week"><strong>📅 Vecka ' + esc(weekKey.split("-W")[1]) +
+            ? '<div class="trip-group-week"><strong>🗓️ Vecka ' + esc(weekKey.split("-W")[1]) +
               ' · ' + esc(weekKey.slice(0,4)) + '</strong><span class="trip-group-total">' +
               esc(totals(weekSummary)) + '</span></div>'
             : "";
@@ -728,21 +749,27 @@ const ENTITY_SLUGS = Object.freeze({
             ? new Intl.DateTimeFormat(UI_LANGUAGE, { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" }).format(day).replace(/\./g, "")
             : dayKey;
           const dayHeader = dayKey !== previousDay
-            ? '<div class="trip-group-day"><strong>' + esc(dayLabel) + '</strong><span class="trip-group-total">' +
+            ? '<div class="trip-group-day"><strong>📆 ' + esc(dayLabel) + '</strong><span class="trip-group-total">' +
               esc(totals(daySummary)) + '</span></div>'
             : "";
           previousWeek = weekKey;
           previousDay = dayKey;
+          const places = expanded && this._config.show_trip_locations === true
+            ? `<div class="trip-route">
+              <div class="trip-place"><span class="trip-route-icon">📍</span><div><small>Start</small><strong>${esc(row.start_place || "Okänd startplats")}</strong></div></div>
+              <div class="trip-route-line" aria-hidden="true"></div>
+              <div class="trip-place"><span class="trip-route-icon">🏁</span><div><small>Stopp</small><strong>${esc(row.end_place || "Okänd slutplats")}</strong></div></div>
+            </div>` : "";
           const details = expanded ? `<div class="trip-entry-detail">
-            <div><small>Restid</small><strong>${esc(decimal(row.duration_minutes, "min"))}</strong></div>
-            <div><small>Medelhastighet</small><strong>${esc(decimal(row.average_kmh, "km/h"))}</strong></div>
-            <div><small>Maxhastighet</small><strong>${esc(decimal(row.top_kmh, "km/h"))}</strong></div>
-            <div><small>Beräknad kostnad</small><strong>${esc(kroner(row.estimated_cost))}</strong></div>
+            <div><small>⏱️ Restid</small><strong>${esc(this._tripDurationLabel(row.duration_minutes))}</strong></div>
+            <div><small>🚙 Medelhastighet</small><strong>${esc(decimal(row.average_kmh, "km/h"))}</strong></div>
+            <div><small>🏎️ Maxhastighet</small><strong>${esc(decimal(row.top_kmh, "km/h"))}</strong></div>
+            <div><small>💳 Beräknad kostnad</small><strong>${esc(kroner(row.estimated_cost))}</strong></div>
           </div>` : "";
           return `${weekHeader}${dayHeader}<div class="trip-entry"><button type="button" data-trip-item="${i}" aria-expanded="${expanded}"
             >
-            <span class="trip-entry-time-only">${esc(end.slice(11, 16))}</span>
-            <span><strong>${esc(decimal(row.distance_km, "km"))}</strong> &nbsp; <span aria-hidden="true">${expanded ? "⌃" : "⌄"}</span></span></button>${details}</div>`;
+            <span class="trip-entry-time-only">🕒 ${esc(end.slice(11, 16))}</span>
+            <span>🛣️ <strong>${esc(decimal(row.distance_km, "km"))}</strong> &nbsp; <span aria-hidden="true">${expanded ? "⌃" : "⌄"}</span></span></button>${places}${details}</div>`;
         }).join("");
         const prev = result.page > 1 ? `<button type="button" data-trip-page="${result.page - 1}">← Föregående</button>` : "";
         const next = result.has_more ? `<button type="button" data-trip-page="${result.page + 1}">Nästa →</button>` : "";

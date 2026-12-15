@@ -217,7 +217,35 @@ card._render();
 assert.ok(card.shadowRoot.innerHTML.includes("93 km/h"));
 assert.match(card.shadowRoot.innerHTML, /class="trip-entry-detail"/);
 assert.match(card.shadowRoot.innerHTML, /Medelhastighet/);
+assert.ok(tripRequests[0].url.includes("include_locations=0"));
+assert.match(card.shadowRoot.innerHTML, /⏱️ Restid/);
+assert.match(card.shadowRoot.innerHTML, /🛣️/);
+assert.equal(card._tripDurationLabel(397.7), "6 h 38 min");
+assert.equal(card._tripDurationLabel(53.2), "53 min");
 card._tripEntriesOpen = false;
 card._render();
 assert.equal(tripRequests.length, 1, "Closed section must not make new requests");
+// Optional locations: explicit card opt-in, escaped user-entered place names.
+assert.throws(() => card.setConfig({entity: prefix + "monthly_cost_breakdown", show_trip_locations: "yes"}), /true or false/);
+card.setConfig({entity: prefix + "monthly_cost_breakdown", show_trip_locations: true});
+card.hass = { states, callApi: async (method, url) => {
+  tripRequests.push({method,url});
+  return {month: "2026-09", page: 1, total: 1, has_more: false,
+    groups: {weeks: {"2026-W38": {count:1,distance_km:18.6,duration_minutes:25}},
+      days: {"2026-09-18": {count:1,distance_km:18.6,duration_minutes:25}}},
+    items: [{end:"2026-09-18T08:05", distance_km:18.6, duration_minutes:25,
+      average_kmh:44.6, top_kmh:93, estimated_cost:21,
+      start_place:"<img src=x onerror=alert(1)>", end_place:"Office Road 5"}] };
+}};
+card._tripEntriesOpen = true;
+card._tripMonth = "2026-09";
+card._open.tripstats = true;
+await card._loadTripEntries(1);
+assert.ok(tripRequests.at(-1).url.includes("include_locations=1"));
+card._tripEntryExpanded = 0;
+card._render();
+assert.match(card.shadowRoot.innerHTML, /trip-route-line/);
+assert.match(card.shadowRoot.innerHTML, /Office Road 5/);
+assert.match(card.shadowRoot.innerHTML, /&lt;img src=x onerror=alert\(1\)&gt;/);
+assert.doesNotMatch(card.shadowRoot.innerHTML, /<img src=x/);
 console.log("PASS: Fuelio frontend config, escaping, rendering, calibration modal, month selector and accordion");

@@ -1,3 +1,13 @@
+# HA-Fuelio 2026.12.0b9 – Premium trip details & opt-in start/stop labels 🚙📍
+
+- Improve the existing nested Resestatistik trip-history UI: subtle icons for week, day, time, distance and trip metrics, plus a compact start → stop timeline.
+- Use readable duration formatting in daily/weekly summaries and expanded trips: e.g. 397.7 min becomes 6 h 38 min.
+- Optionally include Fuelio's StartName and EndName (address/place labels) in on-demand trip pages. This must be explicitly enabled by adding `show_trip_locations: true` to the Lovelace card config; defaults to false.
+- Normalize and limit displayed place names to 140 characters and escape HTML. Empty labels show a neutral fallback. ZIP remains read-only, GPS coordinates, route geometry, VIN and raw rows are never returned.
+- Isolate optional place-bearing and place-free data in separate bounded RAM cache entries; no new sensors, Recorder entries, persistent history or background reads.
+- The API permits the opt-in flag for authenticated Home Assistant users; do not assume per-user authorization for sensitive places.
+- Synthetic backend + frontend regression covers opt-in behavior, privacy, HTML escaping, formatting and old UI actions. Existing on-demand API paging, speed unit fix and stable main preserved.
+
 # HA-Fuelio 2026.12.0b8 – weekly and daily trip subtotals 📅🚗
 
 - Add an ISO-week heading and a subtler day heading within Resestatistik → Enskilda resor, showing trip count, distance and total driving time for each period.
