@@ -1,8 +1,8 @@
-/* HA-Fuelio Card 2026.12.0b7 — current-tank range calibration and interactive SVG charts. */
+/* HA-Fuelio Card 2026.12.0b8 — current-tank range calibration and interactive SVG charts. */
 (() => {
   "use strict";
   const UI_LANGUAGE = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "sv-SE";
-  const CARD_VERSION = "2026.12.0b7";
+  const CARD_VERSION = "2026.12.0b8";
   const fmt = new Intl.NumberFormat(UI_LANGUAGE, { maximumFractionDigits: 2 });
   const money = new Intl.NumberFormat(UI_LANGUAGE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // Home Assistant derives entity IDs from display names, NOT description.key.
@@ -70,7 +70,7 @@ const ENTITY_SLUGS = Object.freeze({
     waitingCards.add(card);
     if (localeRequested) return;
     localeRequested = true;
-    import("/fuelio/fuelio-i18n.js?v=2026.12.0b7")
+    import("/fuelio/fuelio-i18n.js?v=2026.12.0b8")
       .then(({ loadTranslator }) => loadTranslator(UI_LANGUAGE))
       .then((loaded) => {
         translator = loaded;
