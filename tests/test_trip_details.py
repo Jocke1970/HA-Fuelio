@@ -97,7 +97,7 @@ class TripDetailsTests(unittest.TestCase):
         self.assertEqual(included[0]["end_place"], "SECRET OFFICE")
         self.assertNotIn("StartLat", str(included))
         self.assertNotIn("55.1", str(included))
-        self.assertEqual(trips._place("  Main\\n  Street\\t12  "), "Main Street 12")
+        self.assertEqual(trips._place("  Main\n  Street\t12  "), "Main Street 12")
         self.assertEqual(len(trips._place("X" * 1000)), trips.MAX_PLACE_CHARS)
         self.assertIsNone(trips._place("   "))
 
