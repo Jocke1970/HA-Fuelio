@@ -1,8 +1,8 @@
-/* HA-Fuelio Card 2026.12.0b7 — current-tank range calibration and interactive SVG charts. */
+/* HA-Fuelio Card 2026.12.0b8 — current-tank range calibration and interactive SVG charts. */
 (() => {
   "use strict";
   const UI_LANGUAGE = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "sv-SE";
-  const CARD_VERSION = "2026.12.0b7";
+  const CARD_VERSION = "2026.12.0b8";
   const fmt = new Intl.NumberFormat(UI_LANGUAGE, { maximumFractionDigits: 2 });
   const money = new Intl.NumberFormat(UI_LANGUAGE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // Home Assistant derives entity IDs from display names, NOT description.key.
@@ -70,7 +70,7 @@ const ENTITY_SLUGS = Object.freeze({
     waitingCards.add(card);
     if (localeRequested) return;
     localeRequested = true;
-    import("/fuelio/fuelio-i18n.js?v=2026.12.0b7")
+    import("/fuelio/fuelio-i18n.js?v=2026.12.0b8")
       .then(({ loadTranslator }) => loadTranslator(UI_LANGUAGE))
       .then((loaded) => {
         translator = loaded;
@@ -177,6 +177,12 @@ const ENTITY_SLUGS = Object.freeze({
     .trip-entry-detail>div { display:flex; flex-direction:column; gap:4px; min-width:0; }
     .trip-entry-detail small { color:var(--secondary-text-color,#68727d); font-size:.68rem; }
     .trip-entry-detail strong { font-size:.77rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .trip-group-week { display:flex; justify-content:space-between; align-items:center; gap:9px; margin:12px 0 2px; padding:10px 11px; border-radius:11px; background:var(--secondary-background-color,#f4f5f7); border:1px solid var(--divider-color,#e2e4e8); font-size:.75rem; }
+    .trip-group-week strong,.trip-group-day strong { font-weight:800; white-space:nowrap; }
+    .trip-group-day { display:flex; justify-content:space-between; align-items:center; gap:9px; padding:9px 3px 6px; border-bottom:1px solid var(--divider-color,#e2e4e8); font-size:.74rem; }
+    .trip-group-total { text-align:right; color:var(--secondary-text-color,#68727d); font-size:.68rem; font-variant-numeric:tabular-nums; line-height:1.45; }
+    .trip-group-week .trip-group-total { max-width:58%; }
+    .trip-entry-time-only { font-variant-numeric:tabular-nums; font-weight:550; }
     .trip-entry-toolbar { display:flex; align-items:center; justify-content:space-between; gap:10px; font-size:.72rem; color:var(--secondary-text-color,#68727d); padding:12px 0 6px; }
     .trip-entry-pagination { display:flex; gap:10px; justify-content:space-between; margin-top:10px; }
     .trip-entry-pagination button { border:1px solid var(--divider-color,#e2e4e8); border-radius:10px; background:var(--secondary-background-color,#f4f5f7); color:inherit; font:inherit; font-size:.76rem; padding:8px 12px; cursor:pointer; }
@@ -688,19 +694,54 @@ const ENTITY_SLUGS = Object.freeze({
       } else if (!result || !result.items.length) {
         body = '<div class="notice">Inga resor hittades för denna månad.</div>';
       } else {
+        let previousWeek = null;
+        let previousDay = null;
+        const isoWeek = (day) => {
+          const d = new Date(Date.UTC(day.getUTCFullYear(), day.getUTCMonth(), day.getUTCDate()));
+          d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+          const year = d.getUTCFullYear();
+          const first = new Date(Date.UTC(year, 0, 1));
+          const week = Math.ceil((((d - first) / 86400000) + 1) / 7);
+          return year + "-W" + String(week).padStart(2, "0");
+        };
+        const totals = (summary) => summary
+          ? summary.count + " " + (summary.count === 1 ? "resa" : "resor") +
+            " · " + decimal(summary.distance_km, "km") +
+            " · " + decimal(summary.duration_minutes, "min")
+          : "Summering saknas";
         const rows = result.items.map((row, i) => {
           const expanded = this._tripEntryExpanded === i;
           const end = String(row.end || "");
           const time = end.slice(0, 10) + " · " + end.slice(11, 16);
+          const dayKey = end.slice(0, 10);
+          const day = new Date(dayKey + "T12:00:00Z");
+          const validDay = /^\d{4}-\d{2}-\d{2}$/.test(dayKey) && !Number.isNaN(day.getTime());
+          const weekKey = validDay ? isoWeek(day) : "";
+          const weekSummary = result.groups?.weeks?.[weekKey];
+          const daySummary = result.groups?.days?.[dayKey];
+          const weekHeader = weekKey && weekKey !== previousWeek
+            ? '<div class="trip-group-week"><strong>📅 Vecka ' + esc(weekKey.split("-W")[1]) +
+              ' · ' + esc(weekKey.slice(0,4)) + '</strong><span class="trip-group-total">' +
+              esc(totals(weekSummary)) + '</span></div>'
+            : "";
+          const dayLabel = validDay
+            ? new Intl.DateTimeFormat(UI_LANGUAGE, { weekday:"short", day:"numeric", month:"short", timeZone:"UTC" }).format(day).replace(/\./g, "")
+            : dayKey;
+          const dayHeader = dayKey !== previousDay
+            ? '<div class="trip-group-day"><strong>' + esc(dayLabel) + '</strong><span class="trip-group-total">' +
+              esc(totals(daySummary)) + '</span></div>'
+            : "";
+          previousWeek = weekKey;
+          previousDay = dayKey;
           const details = expanded ? `<div class="trip-entry-detail">
             <div><small>Restid</small><strong>${esc(decimal(row.duration_minutes, "min"))}</strong></div>
             <div><small>Medelhastighet</small><strong>${esc(decimal(row.average_kmh, "km/h"))}</strong></div>
             <div><small>Maxhastighet</small><strong>${esc(decimal(row.top_kmh, "km/h"))}</strong></div>
             <div><small>Beräknad kostnad</small><strong>${esc(kroner(row.estimated_cost))}</strong></div>
           </div>` : "";
-          return `<div class="trip-entry"><button type="button" data-trip-item="${i}" aria-expanded="${expanded}"
+          return `${weekHeader}${dayHeader}<div class="trip-entry"><button type="button" data-trip-item="${i}" aria-expanded="${expanded}"
             >
-            <span>${esc(time)}</span>
+            <span class="trip-entry-time-only">${esc(end.slice(11, 16))}</span>
             <span><strong>${esc(decimal(row.distance_km, "km"))}</strong> &nbsp; <span aria-hidden="true">${expanded ? "⌃" : "⌄"}</span></span></button>${details}</div>`;
         }).join("");
         const prev = result.page > 1 ? `<button type="button" data-trip-page="${result.page - 1}">← Föregående</button>` : "";

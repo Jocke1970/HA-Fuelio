@@ -90,6 +90,26 @@ def trip_page(rows: tuple[dict, ...], month: str, page: int = 1) -> dict:
     if not MONTH_PATTERN.fullmatch(month) or not isinstance(page, int) or not 1 <= page <= 10000:
         raise ValueError("Invalid trip-page arguments")
     begin = (page - 1) * MAX_PAGE_SIZE
+    # Totals are calculated over the COMPLETE month, not the current page.
+    # This keeps day/week separators correct across pagination boundaries.
+    days: dict[str, dict] = {}
+    weeks: dict[str, dict] = {}
+    for row in rows:
+        day = date.fromisoformat(row["end"][:10])
+        day_key = day.isoformat()
+        iso_year, iso_week, _ = day.isocalendar()
+        week_key = f"{iso_year}-W{iso_week:02d}"
+        for groups, key in ((days, day_key), (weeks, week_key)):
+            if key not in groups:
+                groups[key] = {"count": 0, "distance_km": 0.0, "duration_minutes": 0.0}
+            total = groups[key]
+            total["count"] += 1
+            total["distance_km"] += float(row.get("distance_km") or 0)
+            total["duration_minutes"] += float(row.get("duration_minutes") or 0)
+    for groups in (days, weeks):
+        for total in groups.values():
+            total["distance_km"] = round(total["distance_km"], 3)
+            total["duration_minutes"] = round(total["duration_minutes"], 1)
     return {
         "month": month,
         "page": page,
@@ -97,4 +117,5 @@ def trip_page(rows: tuple[dict, ...], month: str, page: int = 1) -> dict:
         "total": len(rows),
         "has_more": begin + MAX_PAGE_SIZE < len(rows),
         "items": list(rows[begin:begin + MAX_PAGE_SIZE]),
+        "groups": {"days": days, "weeks": weeks},
     }

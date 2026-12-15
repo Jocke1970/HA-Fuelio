@@ -1,3 +1,12 @@
+# HA-Fuelio 2026.12.0b8 – weekly and daily trip subtotals 📅🚗
+
+- Add an ISO-week heading and a subtler day heading within Resestatistik → Enskilda resor, showing trip count, distance and total driving time for each period.
+- Aggregate from the whole selected month rather than just the current 30-trip page, so page boundaries never undercount a day's or week's total.
+- Display trip time compactly underneath its day heading; retain click-to-expand trip metrics and paging.
+- API adds bounded groups.weeks and groups.days metadata alongside existing trip items. Week totals intentionally include only trips in the requested month when a week spans two months.
+- No additional entities or Recorder history; ZIP stays read-only and GPS/place fields remain private. Backend speed conversion from b7 and stable main untouched.
+- Regression tests cover month-wide group totals, paging and rendered separators.
+
 # HA-Fuelio 2026.12.0b7 – correct trip speed units 🚗
 
 - Convert `TripAvgSpeed` and `TripTopSpeed` from Fuelio's stored **m/s** values to **km/h** in the on-demand trip-details API (multiply by 3.6).
