@@ -73,7 +73,7 @@ class FuelioCoordinator(DataUpdateCoordinator[FuelioSnapshot]):
             f"{DOMAIN}.range_calibration.{entry_id}",
         )
 
-    async def async_trip_page(self, month: str, page: int) -> dict:
+    async def async_trip_page(self, month: str, page: int, include_locations: bool = False) -> dict:
         """Fetch a page without copying individual trips to Recorder states."""
         if not MONTH_PATTERN.fullmatch(month) or not 1 <= page <= 10000:
             raise ValueError("Invalid trip query")
@@ -82,13 +82,16 @@ class FuelioCoordinator(DataUpdateCoordinator[FuelioSnapshot]):
             # mtime changes and the cached month is invalidated.
             stat = await self.hass.async_add_executor_job(Path(self.path).stat)
             stamp = (stat.st_mtime_ns, stat.st_size)
-            cached = self._trip_cache.get(month)
+            cache_key = (month, include_locations)
+            cached = self._trip_cache.get(cache_key)
             if cached is None or cached[0] != stamp:
-                rows = await self.hass.async_add_executor_job(read_trip_month, self.path, month)
-                self._trip_cache[month] = (stamp, rows)
+                rows = await self.hass.async_add_executor_job(
+                    read_trip_month, self.path, month, include_locations=include_locations
+                )
+                self._trip_cache[cache_key] = (stamp, rows)
             else:
                 rows = cached[1]
-            self._trip_cache.move_to_end(month)
+            self._trip_cache.move_to_end(cache_key)
             while len(self._trip_cache) > TRIP_CACHE_MONTHS:
                 self._trip_cache.popitem(last=False)
             result = trip_page(rows, month, page)
@@ -393,6 +396,9 @@ class FuelioTripDetailsView(HomeAssistantView):
         entity_id = request.query.get("entity_id", "")
         month = request.query.get("month", "")
         raw_page = request.query.get("page", "1")
+        include_locations = request.query.get("include_locations", "0")
+        if include_locations not in ("0", "1"):
+            raise web.HTTPBadRequest(text="Invalid location flag")
         if not MONTH_PATTERN.fullmatch(month) or not raw_page.isascii() or not raw_page.isdecimal():
             raise web.HTTPBadRequest(text="Invalid month or page")
         page = int(raw_page)
@@ -408,7 +414,7 @@ class FuelioTripDetailsView(HomeAssistantView):
         if not isinstance(coordinator, FuelioCoordinator):
             raise web.HTTPNotFound(text="Fuelio entry not available")
         try:
-            response = await coordinator.async_trip_page(month, page)
+            response = await coordinator.async_trip_page(month, page, include_locations == "1")
         except (OSError, ValueError):
             raise web.HTTPServiceUnavailable(text="Fuelio ZIP unavailable or invalid") from None
         return self.json(response)
