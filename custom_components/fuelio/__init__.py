@@ -3,6 +3,7 @@ from __future__ import annotations
 
 from datetime import timedelta
 from collections import OrderedDict
+from functools import partial
 import asyncio
 import logging
 from pathlib import Path
@@ -86,7 +87,7 @@ class FuelioCoordinator(DataUpdateCoordinator[FuelioSnapshot]):
             cached = self._trip_cache.get(cache_key)
             if cached is None or cached[0] != stamp:
                 rows = await self.hass.async_add_executor_job(
-                    read_trip_month, self.path, month, include_locations=include_locations
+                    partial(read_trip_month, self.path, month, include_locations=include_locations)
                 )
                 self._trip_cache[cache_key] = (stamp, rows)
             else:
