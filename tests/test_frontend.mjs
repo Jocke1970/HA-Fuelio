@@ -92,6 +92,36 @@ assert.match(card.shadowRoot.innerHTML, /Tank & räckvidd/);
 assert.match(card.shadowRoot.innerHTML, /700,1 km/);
 assert.match(card.shadowRoot.innerHTML, /38,93 L/);
 assert.match(card.shadowRoot.innerHTML, /2026-10-18/);
+// b12: the default view is compact, and every legacy section is nested.
+const compactHtml = card.shadowRoot.innerHTML;
+assert.match(compactHtml, /class="compact-head-values"/);
+assert.equal((compactHtml.match(/class="compact-head-stat"/g) || []).length, 4);
+for (const label of ["Senaste resa", "ODO", "Denna månad", "Räckvidd kvar"]) {
+  assert.ok(compactHtml.includes(label), "Missing compact metric: " + label);
+}
+assert.match(compactHtml, /data-compact-group="overview" aria-expanded="false"/);
+assert.match(compactHtml, /data-compact-group="statistics" aria-expanded="false"/);
+assert.match(compactHtml, /id="fuelio-compact-overview" hidden/);
+assert.match(compactHtml, /id="fuelio-compact-statistics" hidden/);
+assert.equal(card._compactOpen.overview, false);
+assert.equal(card._compactOpen.statistics, false);
+const clickCompact = (group) => card.shadowRoot.listeners.click({
+  target: { closest: (selector) => selector === "[data-compact-group]"
+    ? { dataset: { compactGroup: group } } : null }
+});
+clickCompact("overview");
+assert.equal(card._compactOpen.overview, true);
+assert.equal(card._compactOpen.statistics, false);
+assert.match(card.shadowRoot.innerHTML, /id="fuelio-compact-overview" >/);
+clickCompact("statistics");
+assert.equal(card._compactOpen.overview, true, "Overview should not close when statistics opens");
+assert.equal(card._compactOpen.statistics, true);
+assert.match(card.shadowRoot.innerHTML, /id="fuelio-compact-statistics" >/);
+clickCompact("overview");
+assert.equal(card._compactOpen.overview, false);
+assert.equal(card._compactOpen.statistics, true);
+clickCompact("statistics");
+assert.equal(card._compactOpen.statistics, false);
 assert.match(card.shadowRoot.innerHTML, /Kalibrera/);
 card.shadowRoot.listeners.click({ target: { closest: (selector) => selector === "[data-range-calibrate]" ? { dataset: { rangeCalibrate: "" } } : null } });
 assert.equal(card._rangeDialog, true);
@@ -120,6 +150,7 @@ assert.doesNotMatch(card.shadowRoot.innerHTML, /Årsrapport · 2026/);
 assert.match(card.shadowRoot.innerHTML, /Resestatistik/);
 card.shadowRoot.listeners.click({ target: { closest: () => ({ dataset: { section: "tripstats" } }) } });
 assert.equal(card._open.tripstats, true);
+assert.equal(card._compactOpen.statistics, false, "Legacy inner toggle must not modify outer disclosure state");
 assert.match(card.shadowRoot.innerHTML, /Resestatistik/);
 assert.match(card.shadowRoot.innerHTML, /Sedan importstart/);
 assert.match(card.shadowRoot.innerHTML, /350,5 km/);
