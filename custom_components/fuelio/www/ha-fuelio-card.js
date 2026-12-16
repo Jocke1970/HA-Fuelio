@@ -103,15 +103,18 @@ const ENTITY_SLUGS = Object.freeze({
     .compact-head-stat { min-width:0; padding:9px 5px 8px; border-radius:12px; background:var(--secondary-background-color,#f4f5f7); text-align:center; }
     .compact-head-stat span { display:block; font-size:.64rem; color:var(--secondary-text-color,#68727d); white-space:nowrap; }
     .compact-head-stat strong { display:block; margin-top:4px; font-size:.83rem; font-weight:850; white-space:nowrap; font-variant-numeric:tabular-nums; }
-    .compact-group { border:1px solid var(--divider-color,#e2e4e8); border-radius:16px; margin-top:9px; overflow:hidden; min-width:0; }
-    .compact-group>button { display:flex; width:100%; min-height:46px; gap:10px; align-items:center; justify-content:space-between; padding:10px 13px; appearance:none; border:0; background:var(--secondary-background-color,#f4f5f7); color:inherit; font:inherit; font-size:.84rem; font-weight:800; cursor:pointer; }
-    .compact-group>button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-offset:-2px; }
-    .compact-group-body { padding:11px; }
+    .compact-group-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:9px; }
+    .compact-tab { display:flex; align-items:center; justify-content:center; gap:7px; position:relative; min-width:0; min-height:46px; padding:10px 24px 10px 12px; border:1px solid var(--divider-color,#e2e4e8); border-radius:16px; background:var(--secondary-background-color,#f4f5f7); color:inherit; font:inherit; font-size:.84rem; font-weight:800; cursor:pointer; }
+    .compact-tab[aria-expanded="true"] { border-color:var(--primary-color,#03a9f4); background:color-mix(in srgb,var(--card-background-color,#fff) 90%,var(--primary-color,#03a9f4) 10%); }
+    .compact-tab:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-offset:2px; }
+    .compact-tab-icon { flex:none; }
+    .compact-tab-label { min-width:0; }
+    .compact-tab-chevron { position:absolute; right:10px; color:var(--secondary-text-color,#68727d); }
+    .compact-group-body { margin-top:9px; padding:11px; border:1px solid var(--divider-color,#e2e4e8); border-radius:16px; min-width:0; }
     .compact-group-body[hidden] { display:none !important; }
-    .compact-group.is-open>button { border-bottom:1px solid var(--divider-color,#e2e4e8); }
-    .compact-group .header-meta { margin-bottom:12px; }
-    .compact-group .kpi-strip { margin-bottom:12px; }
-    .compact-group .expander-grid { margin-top:0; }
+    .compact-group-body .header-meta { margin-bottom:12px; }
+    .compact-group-body .kpi-strip { margin-bottom:12px; }
+    .compact-group-body .expander-grid { margin-top:0; }
     @container (max-width:410px) { .compact-head-values { grid-template-columns:repeat(2,minmax(0,1fr)); } .compact-head-stat { padding:8px; } .compact-head-stat strong { font-size:.91rem; } }
     .kpi-strip { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
     .kpi { min-width:0; border:1px solid var(--divider-color,#e2e4e8); border-radius:18px; padding:13px 14px; background:linear-gradient(180deg,color-mix(in srgb,var(--card-background-color,#fff) 96%,var(--primary-color,#03a9f4) 4%),var(--card-background-color,#fff)); text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; }
@@ -1573,10 +1576,14 @@ const ENTITY_SLUGS = Object.freeze({
             ${compactStat("Räckvidd kvar", decimal(this._value("estimated_range_remaining_km"), "km"))}
           </div>
         </div>
-        <section class="compact-group${this._compactOpen.overview ? " is-open" : ""}">
-          <button type="button" data-compact-group="overview" aria-expanded="${this._compactOpen.overview}" aria-controls="fuelio-compact-overview">
-            <span>📋 Översikt</span><span aria-hidden="true">${this._compactOpen.overview ? "⌃" : "⌄"}</span>
+        <div class="compact-group-tabs">
+          <button class="compact-tab" type="button" data-compact-group="overview" aria-expanded="${this._compactOpen.overview}" aria-controls="fuelio-compact-overview">
+            <span class="compact-tab-icon" aria-hidden="true">📋</span><span class="compact-tab-label">Översikt</span><span class="compact-tab-chevron" aria-hidden="true">${this._compactOpen.overview ? "⌃" : "⌄"}</span>
           </button>
+          <button class="compact-tab" type="button" data-compact-group="statistics" aria-expanded="${this._compactOpen.statistics}" aria-controls="fuelio-compact-statistics">
+            <span class="compact-tab-icon" aria-hidden="true">📊</span><span class="compact-tab-label">Statistik</span><span class="compact-tab-chevron" aria-hidden="true">${this._compactOpen.statistics ? "⌃" : "⌄"}</span>
+          </button>
+        </div>
           <div class="compact-group-body" id="fuelio-compact-overview" ${this._compactOpen.overview ? "" : "hidden"}>
             <div class="header-meta">
               <span class="pill pill-status">${isAvailable ? "✅ Data tillgänglig" : "⚠️ Data saknas"}</span>
@@ -1586,11 +1593,6 @@ const ENTITY_SLUGS = Object.freeze({
             ${kpis}
             ${overview}
           </div>
-        </section>
-        <section class="compact-group${this._compactOpen.statistics ? " is-open" : ""}">
-          <button type="button" data-compact-group="statistics" aria-expanded="${this._compactOpen.statistics}" aria-controls="fuelio-compact-statistics">
-            <span>📊 Statistik</span><span aria-hidden="true">${this._compactOpen.statistics ? "⌃" : "⌄"}</span>
-          </button>
           <div class="compact-group-body" id="fuelio-compact-statistics" ${this._compactOpen.statistics ? "" : "hidden"}>
             <div class="expander-grid">
               ${overviewTiles}
@@ -1603,7 +1605,6 @@ const ENTITY_SLUGS = Object.freeze({
               ${this._section("version", "ℹ️", "Versionsinformation", version)}
             </div>
           </div>
-        </section>
         <div class="foot muted">Fuelio · read-only · ${CARD_VERSION}</div>
       </div></ha-card>${this._chartModal()}${this._rangeCalibrationModal(forecast)}`);
     }
