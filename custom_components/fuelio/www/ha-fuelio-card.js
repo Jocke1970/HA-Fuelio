@@ -1,8 +1,8 @@
-/* HA-Fuelio Card 2026.12.0b11 — current-tank range calibration and interactive SVG charts. */
+/* HA-Fuelio Card 2026.12.0b12 — current-tank range calibration and interactive SVG charts. */
 (() => {
   "use strict";
   const UI_LANGUAGE = globalThis.document?.documentElement?.lang || globalThis.navigator?.language || "sv-SE";
-  const CARD_VERSION = "2026.12.0b11";
+  const CARD_VERSION = "2026.12.0b12";
   const fmt = new Intl.NumberFormat(UI_LANGUAGE, { maximumFractionDigits: 2 });
   const money = new Intl.NumberFormat(UI_LANGUAGE, { minimumFractionDigits: 2, maximumFractionDigits: 2 });
   // Home Assistant derives entity IDs from display names, NOT description.key.
@@ -70,7 +70,7 @@ const ENTITY_SLUGS = Object.freeze({
     waitingCards.add(card);
     if (localeRequested) return;
     localeRequested = true;
-    import("/fuelio/fuelio-i18n.js?v=2026.12.0b11")
+    import("/fuelio/fuelio-i18n.js?v=2026.12.0b12")
       .then(({ loadTranslator }) => loadTranslator(UI_LANGUAGE))
       .then((loaded) => {
         translator = loaded;
@@ -95,6 +95,24 @@ const ENTITY_SLUGS = Object.freeze({
     .pill-sync { background:var(--secondary-background-color,#eef1f4); }
     .pill-trip { background:color-mix(in srgb,var(--secondary-background-color,#eef1f4) 72%,var(--card-background-color,#fff) 28%); color:var(--secondary-text-color,#68727d); }
     .pill-trip strong { color:var(--primary-text-color,#202124); }
+    .compact-head { display:flex; flex-direction:column; gap:9px; margin-bottom:12px; }
+    .compact-head-title { display:flex; align-items:center; justify-content:space-between; gap:9px; }
+    .compact-head-title h2 { font-size:1.04rem; letter-spacing:-.01em; min-width:0; }
+    .compact-head-date { font-size:.7rem; font-variant-numeric:tabular-nums; color:var(--secondary-text-color,#68727d); white-space:nowrap; }
+    .compact-head-values { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+    .compact-head-stat { min-width:0; padding:9px 5px 8px; border-radius:12px; background:var(--secondary-background-color,#f4f5f7); text-align:center; }
+    .compact-head-stat span { display:block; font-size:.64rem; color:var(--secondary-text-color,#68727d); white-space:nowrap; }
+    .compact-head-stat strong { display:block; margin-top:4px; font-size:.83rem; font-weight:850; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .compact-group { border:1px solid var(--divider-color,#e2e4e8); border-radius:16px; margin-top:9px; overflow:hidden; min-width:0; }
+    .compact-group>button { display:flex; width:100%; min-height:46px; gap:10px; align-items:center; justify-content:space-between; padding:10px 13px; appearance:none; border:0; background:var(--secondary-background-color,#f4f5f7); color:inherit; font:inherit; font-size:.84rem; font-weight:800; cursor:pointer; }
+    .compact-group>button:focus-visible { outline:2px solid var(--primary-color,#03a9f4); outline-offset:-2px; }
+    .compact-group-body { padding:11px; }
+    .compact-group-body[hidden] { display:none !important; }
+    .compact-group.is-open>button { border-bottom:1px solid var(--divider-color,#e2e4e8); }
+    .compact-group .header-meta { margin-bottom:12px; }
+    .compact-group .kpi-strip { margin-bottom:12px; }
+    .compact-group .expander-grid { margin-top:0; }
+    @container (max-width:410px) { .compact-head-values { grid-template-columns:repeat(2,minmax(0,1fr)); } .compact-head-stat { padding:8px; } .compact-head-stat strong { font-size:.91rem; } }
     .kpi-strip { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
     .kpi { min-width:0; border:1px solid var(--divider-color,#e2e4e8); border-radius:18px; padding:13px 14px; background:linear-gradient(180deg,color-mix(in srgb,var(--card-background-color,#fff) 96%,var(--primary-color,#03a9f4) 4%),var(--card-background-color,#fff)); text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; }
     .kpi .label { color:var(--secondary-text-color,#68727d); font-size:.7rem; font-weight:700; margin-bottom:5px; text-align:center; }
@@ -307,6 +325,7 @@ const ENTITY_SLUGS = Object.freeze({
       super();
       this.attachShadow({ mode: "open" });
       this._open = { annual: false, tripstats: false, costs: false, fuel: false, records: false, service: false, version: false };
+      this._compactOpen = { overview: false, statistics: false };
       this._month = null;
       this._year = null;
       this._tripLevel = "year";
@@ -373,6 +392,13 @@ const ENTITY_SLUGS = Object.freeze({
         const expenseToggle = event.target.closest?.("[data-expense-toggle]");
         if (expenseToggle?.dataset && Object.prototype.hasOwnProperty.call(expenseToggle.dataset, "expenseToggle")) {
           this._expenseDetailsOpen = !this._expenseDetailsOpen;
+          this._render();
+          return;
+        }
+        const compactToggle = event.target.closest?.("[data-compact-group]");
+        const compactGroup = compactToggle?.dataset?.compactGroup;
+        if (compactGroup && Object.prototype.hasOwnProperty.call(this._compactOpen, compactGroup)) {
+          this._compactOpen[compactGroup] = !this._compactOpen[compactGroup];
           this._render();
           return;
         }
@@ -1534,27 +1560,50 @@ const ENTITY_SLUGS = Object.freeze({
         ${this._tile("🔧", "Underhåll · sedan importstart", kroner(serviceAll), "Summerat från Fuelios kategorier")}
       </div><div class="notice">Beloppen hämtas från Fuelios bokförda kostnadskategorier med namn som innehåller Underhåll, Service eller Reparation. Serviceintervall och framtida underhållspåminnelser finns ännu inte i datamodellen.</div>`;
       const version = `<div class="summary"><span>Kort</span><strong>HA-Fuelio Card</strong></div><div class="summary"><span>Frontend-version</span><strong>${CARD_VERSION}</strong></div><div class="summary"><span>Senaste ZIP-uppdatering</span><strong>${esc(syncText)}</strong></div><div class="summary"><span>Resurs</span><strong>/fuelio/ha-fuelio-card.js</strong></div><div class="notice">ZIP-tiden är filens modifieringstid. I din rclone-kedja bevaras Drive-filens tid när ZIP:en kopieras till Home Assistant.</div>`;
+      const compactStat = (label, value) =>
+        `<div class="compact-head-stat"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
       this.shadowRoot.innerHTML = localizeHtml(`<style>${style}</style><ha-card><div class="shell">
-        <div class="header">
-          <div class="title-wrap"><h2>🚙 ${esc(title)}</h2><span class="muted">Desktop dashboard · Fuelio read-only</span></div>
-          <div class="header-meta">
-            <span class="pill pill-status">${isAvailable ? "✅ Data tillgänglig" : "⚠️ Data saknas"}</span>
-            <span class="pill pill-sync">🗜️ ZIP uppdaterad <strong>${esc(syncText)}</strong></span>
-            <span class="pill pill-trip">🚗 Senaste resa <strong>${esc(date(this._state("last_trip_date")?.state))}</strong></span>
+        <div class="compact-head">
+          <div class="compact-head-title"><h2>🚙 ${esc(title)}</h2>
+            <span class="compact-head-date" aria-label="Datastatus">${isAvailable ? "● Data OK" : "⚠ Data saknas"}</span></div>
+          <div class="compact-head-values">
+            ${compactStat("Senaste resa", date(this._state("last_trip_date")?.state))}
+            ${compactStat("ODO", decimal(this._value("latest_odometer_km"), "km"))}
+            ${compactStat("Denna månad", decimal(nowMonth?.km, "km"))}
+            ${compactStat("Räckvidd kvar", decimal(this._value("estimated_range_remaining_km"), "km"))}
           </div>
         </div>
-        ${kpis}
-        ${overview}
-        <div class="expander-grid">
-          ${overviewTiles}
-          ${this._section("annual", "📊", "Årsöversikt", annual)}
-          ${this._section("tripstats", "🚙", "Resestatistik", tripstats)}
-          ${this._section("costs", "💳", "Kostnader", costs)}
-          ${this._section("fuel", "⛽", "Bränsle", fuel)}
-          ${this._section("records", "🏆", "Pris- & förbrukningsrekord", records)}
-          ${this._section("service", "🔧", "Service & underhåll", service)}
-          ${this._section("version", "ℹ️", "Versionsinformation", version)}
-        </div>
+        <section class="compact-group${this._compactOpen.overview ? " is-open" : ""}">
+          <button type="button" data-compact-group="overview" aria-expanded="${this._compactOpen.overview}" aria-controls="fuelio-compact-overview">
+            <span>📋 Översikt</span><span aria-hidden="true">${this._compactOpen.overview ? "⌃" : "⌄"}</span>
+          </button>
+          <div class="compact-group-body" id="fuelio-compact-overview" ${this._compactOpen.overview ? "" : "hidden"}>
+            <div class="header-meta">
+              <span class="pill pill-status">${isAvailable ? "✅ Data tillgänglig" : "⚠️ Data saknas"}</span>
+              <span class="pill pill-sync">🗜️ ZIP uppdaterad <strong>${esc(syncText)}</strong></span>
+              <span class="pill pill-trip">🚗 Senaste resa <strong>${esc(date(this._state("last_trip_date")?.state))}</strong></span>
+            </div>
+            ${kpis}
+            ${overview}
+          </div>
+        </section>
+        <section class="compact-group${this._compactOpen.statistics ? " is-open" : ""}">
+          <button type="button" data-compact-group="statistics" aria-expanded="${this._compactOpen.statistics}" aria-controls="fuelio-compact-statistics">
+            <span>📊 Statistik</span><span aria-hidden="true">${this._compactOpen.statistics ? "⌃" : "⌄"}</span>
+          </button>
+          <div class="compact-group-body" id="fuelio-compact-statistics" ${this._compactOpen.statistics ? "" : "hidden"}>
+            <div class="expander-grid">
+              ${overviewTiles}
+              ${this._section("annual", "📊", "Årsöversikt", annual)}
+              ${this._section("tripstats", "🚙", "Resestatistik", tripstats)}
+              ${this._section("costs", "💳", "Kostnader", costs)}
+              ${this._section("fuel", "⛽", "Bränsle", fuel)}
+              ${this._section("records", "🏆", "Pris- & förbrukningsrekord", records)}
+              ${this._section("service", "🔧", "Service & underhåll", service)}
+              ${this._section("version", "ℹ️", "Versionsinformation", version)}
+            </div>
+          </div>
+        </section>
         <div class="foot muted">Fuelio · read-only · ${CARD_VERSION}</div>
       </div></ha-card>${this._chartModal()}${this._rangeCalibrationModal(forecast)}`);
     }

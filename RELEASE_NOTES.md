@@ -1,3 +1,13 @@
+# HA-Fuelio 2026.12.0b12 – Compact Premium dashboard 🚗✨
+
+- Redesign the desktop Lovelace card to open as a compact header with four live facts: most recent trip date, ODO, monthly ODO distance and theoretical range remaining.
+- Move the previous six KPI tiles, ZIP/status indicators and Tank & räckvidd/Calibration into an independent **Översikt** accordion, initially closed.
+- Put all previously accepted two-column overview statistic tiles and detailed sections, including the on-demand individual trip journal, under a separate **Statistik** accordion, initially closed. Inner expanders continue their existing behavior.
+- Both top-level groups can remain open at once; no content or interactive chart/calibration controls are removed.
+- Responsive layout shifts the four header metrics to 2x2 at narrow card widths. No parser, backend, sensor, ZIP, privacy or Recorder changes.
+- Regression tests cover the compact default, four header metrics, independent top-level expanders and unchanged nested controls. Includes b11's physical-tank-capacity fix.
+- Main remains stable for real Home Assistant beta verification.
+
 # HA-Fuelio 2026.12.0b11 – physical tank capacity forecast hotfix ⛽
 
 - Correct automatic remaining-fuel/range forecasts for intermediate partial refills: process chronological tank intervals and cap estimated fuel at physical tank capacity immediately after each refill, not just after all consumption is subtracted.
