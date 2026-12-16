@@ -1,3 +1,10 @@
+# HA-Fuelio 2026.12.0b13 – Compact overview/statistics tabs 🚗📊
+
+- Show **Översikt** and **Statistik** side by side, each taking half the compact dashboard width.
+- Include descriptive 📋 / 📊 icons, chevrons and a subtle selected-state accent.
+- Keep expanded content full-width beneath the tabs. No backend, trip data or fuel logic changes.
+- Supersedes b12 with a new HACS-visible prerelease version; install from a published GitHub prerelease (a beta branch commit alone is not HACS-installable).
+
 # HA-Fuelio 2026.12.0b12 – Compact Premium dashboard 🚗✨
 
 - Redesign the desktop Lovelace card to open as a compact header with four live facts: most recent trip date, ODO, monthly ODO distance and theoretical range remaining.
