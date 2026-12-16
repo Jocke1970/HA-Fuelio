@@ -157,6 +157,35 @@ class FuelioParserTests(unittest.TestCase):
             base_marker,
         )
 
+    def test_partial_refill_never_exceeds_tank_capacity(self):
+        # Reproduces the live Caddy discrepancy: 1,093 km since full,
+        # 269 km since the most recent 54.89 L partial refill.
+        csv = forecast_csv(extra_log_rows=(
+            ("2026-09-20 11:00", "1824", "54.89", "0", "1000", "20", "5.688", "1"),
+        ))
+        csv = csv.replace(
+            "2026-09-18 12:00,18000,1800,20,1010,1028",
+            "2026-09-21 12:00,18000,1800,20,2075,2093",
+        ).replace(
+            "2026-09-10 11:00,1000,50,1,1000,20,6,1",
+            "2026-09-10 11:00,1000,50,1,1000,20,5.688,1",
+        ).replace(
+            "2026-08-01 11:00,900,40,1,800,20,5.8,1",
+            "2026-08-01 11:00,900,40,1,800,20,5.688,1",
+        )
+        snapshot = parse_backup(csv, today=date(2026, 9, 21))
+        self.assertEqual(snapshot.distance_since_last_fillup_km, 269)
+        self.assertEqual(snapshot.fuel_forecast["distance_since_calibration_km"], 1093)
+        basis = snapshot.fuel_forecast["consumption_basis_l_per_100km"]
+        expected = 60 - 269 * basis / 100
+        self.assertAlmostEqual(snapshot.estimated_fuel_remaining_l, expected, places=2)
+        self.assertAlmostEqual(
+            snapshot.estimated_range_remaining_km, expected / basis * 100, places=1
+        )
+        self.assertGreater(snapshot.fuel_forecast["fuel_capacity_overflow_l"], 0)
+        self.assertEqual(snapshot.fuel_forecast["fuel_capacity_clamps"], 1)
+        self.assertLessEqual(snapshot.estimated_fuel_remaining_l, 60)
+
     def test_manual_range_calibration_matches_dashboard_and_then_counts_down(self):
         snapshot = parse_backup(forecast_csv(), today=date(2026, 9, 21))
         self.assertEqual(snapshot.fuel_forecast["primary_fillup_count"], 2)
