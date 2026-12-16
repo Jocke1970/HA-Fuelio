@@ -960,10 +960,41 @@ def parse_backup(text: str, *, today: date | None = None) -> FuelioSnapshot:
         calibration_odo = calibration["odo"]
         if calibration_odo is not None and latest_odometer_value >= calibration_odo:
             later = primary_events[calibration_index + 1:]
-            added_litres = sum((event["volume"] for event in later), Decimal(0))
-            consumed_litres = (latest_odometer_value - calibration_odo) * automatic_consumption / 100
-            raw_remaining = tank_capacity + added_litres - consumed_litres
-            estimated_fuel_remaining = min(tank_capacity, max(Decimal(0), raw_remaining))
+            # Run the tank forward across each logged refill, rather than
+            # summing all litres before subtracting all distance. A partial
+            # refill must never carry an imaginary overflow above capacity
+            # into the remaining-range forecast.
+            remaining = tank_capacity
+            previous_odo = calibration_odo
+            effective_added = Decimal(0)
+            capacity_overflow = Decimal(0)
+            capacity_clamps = 0
+            for event in later:
+                event_odo = event["odo"]
+                if event_odo is None or event_odo < previous_odo:
+                    continue
+                remaining = max(
+                    Decimal(0),
+                    remaining - (event_odo - previous_odo) * automatic_consumption / 100,
+                )
+                previous_odo = event_odo
+                refill = max(Decimal(0), event["volume"])
+                if event["full"]:
+                    # A marked full tank is a fresh physical calibration point.
+                    # Normally latest-full selection means this branch is unused.
+                    remaining = tank_capacity
+                    continue
+                accepted = min(refill, tank_capacity - remaining)
+                effective_added += accepted
+                capacity_overflow += refill - accepted
+                if accepted < refill:
+                    capacity_clamps += 1
+                remaining += accepted
+            remaining = max(
+                Decimal(0),
+                remaining - (latest_odometer_value - previous_odo) * automatic_consumption / 100,
+            )
+            estimated_fuel_remaining = min(tank_capacity, remaining)
             estimated_range_remaining = estimated_fuel_remaining / automatic_consumption * 100
 
             window_start = today - timedelta(days=29)
@@ -989,7 +1020,9 @@ def parse_backup(text: str, *, today: date | None = None) -> FuelioSnapshot:
                 "calibration_full_fillup_date": calibration["day"].isoformat(),
                 "partial_fillups_since_calibration": len(later),
                 "distance_since_calibration_km": rounded(latest_odometer_value - calibration_odo, 3),
-                "fuel_available_since_calibration_l": rounded(tank_capacity + added_litres, 3),
+                "fuel_available_since_calibration_l": rounded(tank_capacity + effective_added, 3),
+                "fuel_capacity_overflow_l": rounded(capacity_overflow, 3),
+                "fuel_capacity_clamps": capacity_clamps,
                 "average_daily_distance_30d_km": rounded(average_daily, 3),
                 "daily_distance_window_days": coverage_days,
             })
