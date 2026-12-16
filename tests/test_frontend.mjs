@@ -101,6 +101,10 @@ for (const label of ["Senaste resa", "ODO", "Denna månad", "Räckvidd kvar"]) {
 }
 assert.match(compactHtml, /data-compact-group="overview" aria-expanded="false"/);
 assert.match(compactHtml, /data-compact-group="statistics" aria-expanded="false"/);
+assert.match(compactHtml, /class="compact-group-tabs"/);
+assert.match(source, /\.compact-group-tabs \{ display:grid; grid-template-columns:repeat\(2,minmax\(0,1fr\)\)/);
+assert.equal((compactHtml.match(/class="compact-tab" type="button"/g) || []).length, 2);
+assert.equal((compactHtml.match(/class="compact-group-body"/g) || []).length, 2);
 assert.match(compactHtml, /id="fuelio-compact-overview" hidden/);
 assert.match(compactHtml, /id="fuelio-compact-statistics" hidden/);
 assert.equal(card._compactOpen.overview, false);
