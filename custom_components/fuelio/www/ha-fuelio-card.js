@@ -1565,7 +1565,7 @@ const ENTITY_SLUGS = Object.freeze({
       this.shadowRoot.innerHTML = localizeHtml(`<style>${style}</style><ha-card><div class="shell">
         <div class="compact-head">
           <div class="compact-head-title"><h2>🚙 ${esc(title)}</h2>
-            <span class="compact-head-date" aria-label="Datastatus">${isAvailable ? "● Online" : "⚠ Saknas"}</span></div>
+            <span class="compact-head-date" aria-label="Datastatus">${isAvailable ? "● Data OK" : "⚠ Data saknas"}</span></div>
           <div class="compact-head-values">
             ${compactStat("Senaste resa", date(this._state("last_trip_date")?.state))}
             ${compactStat("ODO", decimal(this._value("latest_odometer_km"), "km"))}
