@@ -1,3 +1,11 @@
+# HA-Fuelio 2026.12.0b11 – physical tank capacity forecast hotfix ⛽
+
+- Correct automatic remaining-fuel/range forecasts for intermediate partial refills: process chronological tank intervals and cap estimated fuel at physical tank capacity immediately after each refill, not just after all consumption is subtracted.
+- Reproduced the reported issue with a synthetic 60 L vehicle, 54.89 L partial refill, 1,093 km since calibration and 269 km since last refill. With 5.688 L/100 km this should give approximately 44.70 L remaining and 786 km range; previous code could report 52.72 L / 926.9 km by carrying impossible overfill.
+- Expose limited diagnostics `fuel_capacity_overflow_l` and `fuel_capacity_clamps` on forecast sensors and align `fuel_available_since_calibration_l` with physically accepted refill volume.
+- Does not modify original ZIP, tanking history or recorded trips; no new sensors. This beta is intentionally separate from the planned compact dashboard layout, which moves to a later beta.
+- New synthetic regression for the actual issue. Keep main stable.
+
 # HA-Fuelio 2026.12.0b10 – chronological trip journey 🚗🧭
 
 - Rework expanded individual trips into a single compact **Start time + address → trip metrics → Stop time + address** layout, with subtle dividers.
