@@ -34,6 +34,7 @@ from .const import (
 )
 from .trip_details import MONTH_PATTERN, read_trip_month, trip_page
 from .route_inventory import inventory_routes
+from .route_match import correlate_trip_profiles
 from .parser import (
     FuelioSnapshot,
     apply_fuel_left_calibration,
@@ -76,7 +77,7 @@ class FuelioCoordinator(DataUpdateCoordinator[FuelioSnapshot]):
             f"{DOMAIN}.range_calibration.{entry_id}",
         )
 
-    async def async_trip_page(self, month: str, page: int, include_locations: bool = False) -> dict:
+    async def async_trip_page(self, month: str, page: int, include_locations: bool = False, include_speed: bool = False) -> dict:
         """Fetch a page without copying individual trips to Recorder states."""
         if not MONTH_PATTERN.fullmatch(month) or not 1 <= page <= 10000:
             raise ValueError("Invalid trip query")
@@ -98,6 +99,21 @@ class FuelioCoordinator(DataUpdateCoordinator[FuelioSnapshot]):
             while len(self._trip_cache) > TRIP_CACHE_MONTHS:
                 self._trip_cache.popitem(last=False)
             result = trip_page(rows, month, page)
+            if include_speed:
+                route_inventory = await self.hass.async_add_executor_job(
+                    partial(inventory_routes, self.path, month=month,
+                            timezone=self.hass.config.time_zone)
+                )
+                if route_inventory["truncated"]:
+                    result["speed_profile_status"] = "inventory_truncated"
+                else:
+                    matches = correlate_trip_profiles(
+                        rows, route_inventory["profiles"], self.hass.config.time_zone
+                    )
+                    begin = (page - 1) * result["page_size"]
+                    for item, match in zip(result["items"], matches[begin:begin + result["page_size"]]):
+                        item["speed_profile"] = match
+                    result["speed_profile_status"] = route_inventory["status"]
             result["cache_months"] = len(self._trip_cache)
             return result
 
@@ -406,8 +422,11 @@ class FuelioTripDetailsView(HomeAssistantView):
         month = request.query.get("month", "")
         raw_page = request.query.get("page", "1")
         include_locations = request.query.get("include_locations", "0")
+        include_speed = request.query.get("include_speed", "0")
         if include_locations not in ("0", "1"):
             raise web.HTTPBadRequest(text="Invalid location flag")
+        if include_speed not in ("0", "1"):
+            raise web.HTTPBadRequest(text="Invalid speed flag")
         if not MONTH_PATTERN.fullmatch(month) or not raw_page.isascii() or not raw_page.isdecimal():
             raise web.HTTPBadRequest(text="Invalid month or page")
         page = int(raw_page)
@@ -423,7 +442,7 @@ class FuelioTripDetailsView(HomeAssistantView):
         if not isinstance(coordinator, FuelioCoordinator):
             raise web.HTTPNotFound(text="Fuelio entry not available")
         try:
-            response = await coordinator.async_trip_page(month, page, include_locations == "1")
+            response = await coordinator.async_trip_page(month, page, include_locations == "1", include_speed == "1")
         except (OSError, ValueError):
             raise web.HTTPServiceUnavailable(text="Fuelio ZIP unavailable or invalid") from None
         return self.json(response)
