@@ -149,3 +149,9 @@ expense_details_entity: sensor.YOUR_VEHICLE_booked_expense_entries
 ```
 
 Keep your real monthly sensor in `entity`. Set `expense_details_entity` to the actual sensor ID shown under Developer Tools → States (including localized/renamed IDs). This only affects the display lookup, not the integration's internal English `expense_details` key, any CSV data, or the frozen outer 11-tile layout.
+
+### Experimental route DATA inventory (dev only)
+
+When a separate rclone `copy` job puts Fuelio `route-<numeric-id>.data` files in a sibling `routes/` folder next to the configured vehicle ZIP, HA-Fuelio can inspect a bounded sample on demand via the authenticated endpoint `GET /api/fuelio/route_profiles?entity_id=<fuelio_summary_sensor>&limit=100`. The endpoint returns per-file numeric identifiers and **speed aggregates only** (sample duration, time-weighted average, observed maximum and five duration bands). GPS coordinates, GPX tracks and route geometry are not returned, nor are they put into Recorder states. Invalid files are skipped and counted; a missing directory yields `directory_missing`.
+
+**Important limitation:** the route directory is shared by all ZIP files in the same folder and route IDs are not yet verified against TripLog. The endpoint is a **folder-level inventory**, not proof of per-vehicle ownership; do not present any profile as belonging to a selected trip until the link has been validated. Files are read on demand in an executor, not copied/renamed/deleted, and the original CSV importer, current sensors and UI remain unchanged. This is a dev prototype, not a released feature.
