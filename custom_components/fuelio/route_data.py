@@ -56,6 +56,7 @@ def summarize_route_data(payload: bytes) -> dict:
     accepted = skipped = 0
     weighted_speed = max_speed = 0.0
     previous = None
+    first_timestamp_ms = last_timestamp_ms = None
     for row in csv.reader(io.StringIO(raw.decode("utf-8-sig"))):
         points += 1
         if points > MAX_ROWS:
@@ -67,6 +68,9 @@ def summarize_route_data(payload: bytes) -> dict:
             kmh = float(row[4]) * 3.6
         except (ValueError, OverflowError) as exc:
             raise ValueError("Invalid DATA timestamp/speed") from exc
+        if first_timestamp_ms is None:
+            first_timestamp_ms = timestamp_ms
+        last_timestamp_ms = timestamp_ms
         if previous is not None:
             seconds = (timestamp_ms - previous[0]) / 1000
             speed = previous[1]
@@ -82,6 +86,8 @@ def summarize_route_data(payload: bytes) -> dict:
     total = sum(durations.values())
     return {
         "point_count": points,
+        "first_timestamp_ms": first_timestamp_ms,
+        "last_timestamp_ms": last_timestamp_ms,
         "accepted_intervals": accepted,
         "skipped_intervals": skipped,
         "sampled_seconds": round(total, 3),
