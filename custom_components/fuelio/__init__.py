@@ -33,6 +33,7 @@ from .const import (
     SERVICE_CLEAR_RANGE_CALIBRATION,
 )
 from .trip_details import MONTH_PATTERN, read_trip_month, trip_page
+from .route_inventory import inventory_routes
 from .parser import (
     FuelioSnapshot,
     apply_fuel_left_calibration,
@@ -54,6 +55,7 @@ FRONTEND_REGISTERED = "_frontend_registered"
 SERVICES_REGISTERED = "_services_registered"
 CALIBRATION_STORE_VERSION = 1
 TRIP_DETAILS_VIEW_REGISTERED = "_trip_details_view_registered"
+ROUTE_PROFILES_VIEW_REGISTERED = "_route_profiles_view_registered"
 TRIP_CACHE_MONTHS = 3
 
 
@@ -98,6 +100,12 @@ class FuelioCoordinator(DataUpdateCoordinator[FuelioSnapshot]):
             result = trip_page(rows, month, page)
             result["cache_months"] = len(self._trip_cache)
             return result
+
+    async def async_route_profiles(self, limit: int = 100) -> dict:
+        """Read imported profiles on demand, off the HA event loop."""
+        return await self.hass.async_add_executor_job(
+            partial(inventory_routes, self.path, limit=limit)
+        )
 
     async def async_initialize(self) -> None:
         """Load an HA-local calibration before the first coordinator refresh."""
@@ -421,6 +429,39 @@ class FuelioTripDetailsView(HomeAssistantView):
         return self.json(response)
 
 
+class FuelioRouteProfilesView(HomeAssistantView):
+    """Authenticated, vehicle-selected, coordinate-free DATA inventory."""
+
+    url = "/api/fuelio/route_profiles"
+    name = "api:fuelio:route_profiles"
+    requires_auth = True
+
+    def __init__(self, hass: HomeAssistant) -> None:
+        self.hass = hass
+
+    async def get(self, request):
+        from aiohttp import web
+
+        entity_id = request.query.get("entity_id", "")
+        raw_limit = request.query.get("limit", "100")
+        if not raw_limit.isascii() or not raw_limit.isdecimal():
+            raise web.HTTPBadRequest(text="Invalid limit")
+        limit = int(raw_limit)
+        if not 1 <= limit <= 100:
+            raise web.HTTPBadRequest(text="Invalid limit")
+        registered = er.async_get(self.hass).async_get(entity_id)
+        if not registered or registered.platform != DOMAIN or not registered.config_entry_id:
+            raise web.HTTPNotFound(text="Fuelio sensor not available")
+        coordinator = self.hass.data.get(DOMAIN, {}).get(registered.config_entry_id)
+        if not isinstance(coordinator, FuelioCoordinator):
+            raise web.HTTPNotFound(text="Fuelio entry not available")
+        try:
+            result = await coordinator.async_route_profiles(limit=limit)
+        except (OSError, ValueError):
+            raise web.HTTPServiceUnavailable(text="Route inventory unavailable") from None
+        return self.json(result)
+
+
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Set up integration-global resources and services."""
     await _async_register_services(hass)
@@ -428,6 +469,9 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     if not domain_data.get(TRIP_DETAILS_VIEW_REGISTERED):
         hass.http.register_view(FuelioTripDetailsView(hass))
         domain_data[TRIP_DETAILS_VIEW_REGISTERED] = True
+    if not domain_data.get(ROUTE_PROFILES_VIEW_REGISTERED):
+        hass.http.register_view(FuelioRouteProfilesView(hass))
+        domain_data[ROUTE_PROFILES_VIEW_REGISTERED] = True
     return True
 
 
