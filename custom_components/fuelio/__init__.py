@@ -111,8 +111,11 @@ class FuelioCoordinator(DataUpdateCoordinator[FuelioSnapshot]):
                         rows, route_inventory["profiles"], self.hass.config.time_zone
                     )
                     begin = (page - 1) * result["page_size"]
-                    for item, match in zip(result["items"], matches[begin:begin + result["page_size"]]):
-                        item["speed_profile"] = match
+                    # Do not mutate cached month rows shared by ordinary requests.
+                    result["items"] = [
+                        {**item, "speed_profile": match}
+                        for item, match in zip(result["items"], matches[begin:begin + result["page_size"]])
+                    ]
                     result["speed_profile_status"] = route_inventory["status"]
             result["cache_months"] = len(self._trip_cache)
             return result
