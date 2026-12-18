@@ -6,6 +6,8 @@ GPS coordinates never leave the parser.
 from __future__ import annotations
 
 from pathlib import Path
+from datetime import datetime
+from zoneinfo import ZoneInfo
 import re
 
 from .route_data import summarize_route_data, MAX_DATA_BYTES
@@ -19,10 +21,13 @@ def route_directory_for_zip(zip_path: str | Path) -> Path:
     return Path(zip_path).parent / "routes"
 
 
-def inventory_routes(zip_path: str | Path, *, limit: int = MAX_PROFILES_PER_RESPONSE) -> dict:
+def inventory_routes(zip_path: str | Path, *, limit: int = MAX_PROFILES_PER_RESPONSE, month: str | None = None, timezone: str = "UTC") -> dict:
     """Summarize direct child DATA files, with no arbitrary path traversal."""
     if not isinstance(limit, int) or not 1 <= limit <= MAX_PROFILES_PER_RESPONSE:
         raise ValueError("Invalid route inventory limit")
+    if month is not None and not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", month):
+        raise ValueError("Invalid route month")
+    zone = ZoneInfo(timezone) if month is not None else None
     directory = route_directory_for_zip(zip_path)
     if not directory.is_dir():
         return {"status": "directory_missing", "total_data_files": 0,
@@ -33,7 +38,14 @@ def inventory_routes(zip_path: str | Path, *, limit: int = MAX_PROFILES_PER_RESP
         scanned += 1
         if scanned > MAX_FILES_PER_SCAN:
             raise ValueError("Too many files in routes directory")
-        if ROUTE_DATA_NAME.fullmatch(path.name) and not path.is_symlink() and path.is_file():
+        found = ROUTE_DATA_NAME.fullmatch(path.name)
+        if found and not path.is_symlink() and path.is_file():
+            if month is not None:
+                # Route identifier encodes Unix milliseconds; filter before
+                # reading bytes to keep per-month requests bounded.
+                route_month = datetime.fromtimestamp(int(found.group(1)) / 1000, zone).strftime("%Y-%m")
+                if route_month != month:
+                    continue
             files.append(path)
     files.sort(key=lambda path: path.name, reverse=True)
     profiles = []
