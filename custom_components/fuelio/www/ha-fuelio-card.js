@@ -98,11 +98,17 @@ const ENTITY_SLUGS = Object.freeze({
     .compact-head { display:flex; flex-direction:column; gap:9px; margin-bottom:12px; }
     .compact-head-title { display:flex; align-items:center; justify-content:space-between; gap:9px; }
     .compact-head-title h2 { font-size:1.04rem; letter-spacing:-.01em; min-width:0; }
-    .compact-head-date { font-size:.7rem; font-variant-numeric:tabular-nums; color:var(--secondary-text-color,#68727d); white-space:nowrap; }
-    .compact-head-values { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
-    .compact-head-stat { min-width:0; padding:9px 5px 8px; border-radius:12px; background:var(--secondary-background-color,#f4f5f7); text-align:center; }
-    .compact-head-stat span { display:block; font-size:.64rem; color:var(--secondary-text-color,#68727d); white-space:nowrap; }
-    .compact-head-stat strong { display:block; margin-top:4px; font-size:.83rem; font-weight:850; white-space:nowrap; font-variant-numeric:tabular-nums; }
+    .compact-head-date { display:inline-flex; align-items:center; gap:5px; font-size:.68rem; font-weight:700; color:var(--secondary-text-color,#68727d); white-space:nowrap; }
+    .compact-head-date.is-ready { color:var(--success-color,#32804b); }
+    .compact-head-sync { display:flex; align-items:center; gap:7px; padding:7px 10px; border-radius:10px; background:color-mix(in srgb,var(--card-background-color,#fff) 88%,var(--primary-color,#03a9f4) 12%); font-size:.72rem; color:var(--secondary-text-color,#68727d); min-width:0; }
+    .compact-head-sync strong { color:var(--primary-text-color,#202124); font-variant-numeric:tabular-nums; font-weight:800; }
+    .compact-head-values { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
+    .compact-head-stat { position:relative; min-width:0; min-height:67px; padding:10px 6px 9px; border-radius:13px; background:var(--secondary-background-color,#f4f5f7); text-align:center; overflow:hidden; }
+    .compact-head-stat:before { content:""; position:absolute; inset:0 0 auto; height:3px; background:var(--primary-color,#03a9f4); opacity:.5; }
+    .compact-head-stat:nth-child(4):before { background:var(--success-color,#4caf50); opacity:.75; }
+    .compact-head-stat span { display:block; font-size:.65rem; color:var(--secondary-text-color,#68727d); white-space:nowrap; }
+    .compact-head-stat strong { display:block; margin-top:7px; font-size:.96rem; font-weight:850; white-space:nowrap; font-variant-numeric:tabular-nums; letter-spacing:-.02em; }
+    .compact-head-stat small { display:block; margin-top:2px; font-size:.6rem; color:var(--secondary-text-color,#68727d); }
     .compact-group-tabs { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:9px; margin-top:9px; }
     .compact-tab { display:flex; align-items:center; justify-content:center; gap:7px; position:relative; min-width:0; min-height:46px; padding:10px 24px 10px 12px; border:1px solid var(--divider-color,#e2e4e8); border-radius:16px; background:var(--secondary-background-color,#f4f5f7); color:inherit; font:inherit; font-size:.84rem; font-weight:800; cursor:pointer; }
     .compact-tab[aria-expanded="true"] { border-color:var(--primary-color,#03a9f4); background:color-mix(in srgb,var(--card-background-color,#fff) 90%,var(--primary-color,#03a9f4) 10%); }
@@ -115,7 +121,7 @@ const ENTITY_SLUGS = Object.freeze({
     .compact-group-body .header-meta { margin-bottom:12px; }
     .compact-group-body .kpi-strip { margin-bottom:12px; }
     .compact-group-body .expander-grid { margin-top:0; }
-    @container (max-width:410px) { .compact-head-values { grid-template-columns:repeat(2,minmax(0,1fr)); } .compact-head-stat { padding:8px; } .compact-head-stat strong { font-size:.91rem; } }
+    @container (max-width:410px) { .compact-head-values { grid-template-columns:repeat(2,minmax(0,1fr)); } .compact-head-stat { padding:9px 6px; min-height:65px; } .compact-head-stat strong { font-size:.94rem; } .compact-head-sync { flex-wrap:wrap; } }
     .kpi-strip { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px; margin-bottom:12px; }
     .kpi { min-width:0; border:1px solid var(--divider-color,#e2e4e8); border-radius:18px; padding:13px 14px; background:linear-gradient(180deg,color-mix(in srgb,var(--card-background-color,#fff) 96%,var(--primary-color,#03a9f4) 4%),var(--card-background-color,#fff)); text-align:center; display:flex; flex-direction:column; align-items:center; justify-content:center; }
     .kpi .label { color:var(--secondary-text-color,#68727d); font-size:.7rem; font-weight:700; margin-bottom:5px; text-align:center; }
@@ -1595,17 +1601,20 @@ const ENTITY_SLUGS = Object.freeze({
         ${this._tile("🔧", "Underhåll · sedan importstart", kroner(serviceAll), "Summerat från Fuelios kategorier")}
       </div><div class="notice">Beloppen hämtas från Fuelios bokförda kostnadskategorier med namn som innehåller Underhåll, Service eller Reparation. Serviceintervall och framtida underhållspåminnelser finns ännu inte i datamodellen.</div>`;
       const version = `<div class="summary"><span>Kort</span><strong>HA-Fuelio Card</strong></div><div class="summary"><span>Frontend-version</span><strong>${CARD_VERSION}</strong></div><div class="summary"><span>Senaste ZIP-uppdatering</span><strong>${esc(syncText)}</strong></div><div class="summary"><span>Resurs</span><strong>/fuelio/ha-fuelio-card.js</strong></div><div class="notice">ZIP-tiden är filens modifieringstid. I din rclone-kedja bevaras Drive-filens tid när ZIP:en kopieras till Home Assistant.</div>`;
-      const compactStat = (label, value) =>
-        `<div class="compact-head-stat"><span>${esc(label)}</span><strong>${esc(value)}</strong></div>`;
+      const compactStat = (icon, label, value) =>
+        `<div class="compact-head-stat"><span>${icon} ${esc(label)}</span><strong>${esc(value)}</strong></div>`;
       this.shadowRoot.innerHTML = localizeHtml(`<style>${style}</style><ha-card><div class="shell">
         <div class="compact-head">
           <div class="compact-head-title"><h2>🚙 ${esc(title)}</h2>
-            <span class="compact-head-date" aria-label="Datastatus">${isAvailable ? "● Data OK" : "⚠ Data saknas"}</span></div>
+            <span class="compact-head-date ${isAvailable ? "is-ready" : ""}" aria-label="Datastatus">${isAvailable ? "● Data OK" : "⚠ Data saknas"}</span></div>
+          <div class="compact-head-sync" aria-label="Senaste ZIP-uppdatering">
+            <span aria-hidden="true">🔄</span><span>ZIP uppdaterad <strong>${esc(syncText)}</strong></span>
+          </div>
           <div class="compact-head-values">
-            ${compactStat("Senaste resa", date(this._state("last_trip_date")?.state))}
-            ${compactStat("ODO", decimal(this._value("latest_odometer_km"), "km"))}
-            ${compactStat("Denna månad", decimal(nowMonth?.km, "km"))}
-            ${compactStat("Räckvidd kvar", decimal(this._value("estimated_range_remaining_km"), "km"))}
+            ${compactStat("🚗", "Senaste resa", date(this._state("last_trip_date")?.state))}
+            ${compactStat("🛣️", "ODO", decimal(this._value("latest_odometer_km"), "km"))}
+            ${compactStat("📅", "Denna månad", decimal(nowMonth?.km, "km"))}
+            ${compactStat("⛽", "Räckvidd kvar", decimal(this._value("estimated_range_remaining_km"), "km"))}
           </div>
         </div>
         <div class="compact-group-tabs">
