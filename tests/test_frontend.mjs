@@ -314,7 +314,7 @@ card.hass = { states, callApi: async (method, url) => {
   }, items: [{
     start: "2026-09-18T07:40", end: "2026-09-18T08:05",
     distance_km: 18.6, duration_minutes: 25, average_kmh: 44,
-    speed_profile: {status: "time_correlated", average_kmh: 41,
+    speed_profile: {status: "exact_triplog_file", average_kmh: 41,
       top_kmh: 82, percent_by_band: {stopped: 8, "1_49": 40,
         "50_69": 35, "70_99": 17, "100_plus": 0}
     }
@@ -327,7 +327,7 @@ assert.ok(speedUrl.includes("include_speed=1"));
 card._tripEntryExpanded = 0;
 card._render();
 assert.match(card.shadowRoot.innerHTML, /Hastighetsprofil/);
-assert.match(card.shadowRoot.innerHTML, /tidsmatchad, preliminär/);
+assert.match(card.shadowRoot.innerHTML, /matchad via TripLogFile/);
 assert.match(card.shadowRoot.innerHTML, /width:40\.0%/);
 card._tripEntriesData.items[0].speed_profile.status = "unmatched";
 card._render();
