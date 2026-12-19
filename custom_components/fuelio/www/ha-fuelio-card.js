@@ -219,6 +219,12 @@ const ENTITY_SLUGS = Object.freeze({
     .trip-journey-grid>div { display:flex; flex-direction:column; gap:4px; min-width:0; }
     .trip-journey-grid small { font-size:.68rem; color:var(--secondary-text-color,#68727d); }
     .trip-journey-grid strong { font-size:.77rem; font-variant-numeric:tabular-nums; white-space:nowrap; }
+    .speed-profile { margin:10px 0; padding:10px 11px; border:1px solid var(--divider-color,#e2e4e8); border-radius:12px; }
+    .speed-profile-title { font-size:.75rem; font-weight:800; margin-bottom:8px; }
+    .speed-profile-row { display:grid; grid-template-columns:92px minmax(0,1fr) 44px; align-items:center; gap:7px; padding:4px 0; font-size:.69rem; }
+    .speed-profile-track { height:8px; background:var(--secondary-background-color,#e4e7ea); border-radius:99px; overflow:hidden; }
+    .speed-profile-bar { height:100%; background:var(--primary-color,#03a9f4); border-radius:99px; }
+    .speed-profile-note { margin-top:5px; font-size:.66rem; color:var(--secondary-text-color,#68727d); }
     .trip-route { display:flex; flex-direction:column; padding:11px 12px; margin:0 0 8px; border:1px solid var(--divider-color,#e2e4e8); border-radius:11px; gap:2px; min-width:0; }
     .trip-place { display:flex; align-items:flex-start; gap:10px; min-width:0; }
     .trip-place>div { display:flex; flex-direction:column; gap:4px; min-width:0; }
@@ -614,6 +620,9 @@ const ENTITY_SLUGS = Object.freeze({
       if (config.show_trip_locations !== undefined && typeof config.show_trip_locations !== "boolean") {
         throw new Error("Fuelio Card: show_trip_locations must be true or false");
       }
+      if (config.show_speed_profiles !== undefined && typeof config.show_speed_profiles !== "boolean") {
+        throw new Error("Fuelio Card: show_speed_profiles must be true or false");
+      }
       this._config = { ...config };
       this._prefix = config.entity.slice(0, -"monthly_cost_breakdown".length);
       this._signature = null;
@@ -713,7 +722,8 @@ const ENTITY_SLUGS = Object.freeze({
         if (typeof this._hass?.callApi !== "function") throw new Error("Home Assistant API unavailable");
         const query = "fuelio/trips?entity_id=" + encodeURIComponent(this._config.entity) +
           "&month=" + encodeURIComponent(month) + "&page=" + page +
-          "&include_locations=" + (this._config.show_trip_locations === true ? "1" : "0");
+          "&include_locations=" + (this._config.show_trip_locations === true ? "1" : "0") +
+          "&include_speed=" + (this._config.show_speed_profiles === true ? "1" : "0");
         const result = await this._hass.callApi("GET", query);
         if (token !== this._tripEntriesToken || !this._tripEntriesOpen) return;
         if (!result || !Array.isArray(result.items) || result.month !== month) {
@@ -804,6 +814,27 @@ const ENTITY_SLUGS = Object.freeze({
             ? value.slice(0, 10) + " · " + clock : clock;
           const place = (name, fallback) => showPlaces
             ? `<strong class="trip-journey-address">${esc(name || fallback)}</strong>` : "";
+          const profile = row.speed_profile;
+          const bands = [
+            ["stopped", "Stilla"],
+            ["1_49", "1–49 km/h"],
+            ["50_69", "50–69 km/h"],
+            ["70_99", "70–99 km/h"],
+            ["100_plus", "100+ km/h"],
+          ];
+          const speedHtml = this._config.show_speed_profiles === true && profile?.status === "time_correlated"
+            ? `<div class="speed-profile">
+                <div class="speed-profile-title">📊 Hastighetsprofil</div>
+                ${bands.map(([key, label]) => {
+                  const value = Number(profile.percent_by_band?.[key]);
+                  const percent = Number.isFinite(value) ? Math.min(100, Math.max(0, value)) : 0;
+                  return `<div class="speed-profile-row"><span>${esc(label)}</span>
+                    <div class="speed-profile-track"><div class="speed-profile-bar" style="width:${percent.toFixed(1)}%"></div></div>
+                    <strong>${percent.toFixed(1)}%</strong></div>`;
+                }).join("")}
+                <div class="speed-profile-note">GPS-logg (tidsmatchad, preliminär) · ${esc(decimal(profile.average_kmh, "km/h"))} i snitt · ${esc(decimal(profile.top_kmh, "km/h"))} max</div>
+              </div>`
+            : "";
           const journey = expanded ? `<div class="trip-journey">
             <div class="trip-journey-stop trip-journey-start">
               <span class="trip-journey-marker" aria-hidden="true">📍</span>
@@ -820,6 +851,7 @@ const ENTITY_SLUGS = Object.freeze({
                 <div><small>💳 Beräknad kostnad</small><strong>${esc(kroner(row.estimated_cost))}</strong></div>
               </div>
             </div>
+            ${speedHtml}
             <div class="trip-journey-stop trip-journey-end">
               <span class="trip-journey-marker" aria-hidden="true">🏁</span>
               <div class="trip-journey-text">
