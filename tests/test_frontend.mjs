@@ -95,6 +95,12 @@ assert.match(card.shadowRoot.innerHTML, /2026-10-18/);
 // b12: the default view is compact, and every legacy section is nested.
 const compactHtml = card.shadowRoot.innerHTML;
 assert.match(compactHtml, /class="compact-head-values"/);
+assert.match(compactHtml, /class="compact-head-sync"/);
+assert.match(compactHtml, /aria-label="Senaste ZIP-uppdatering"/);
+assert.ok(compactHtml.indexOf("compact-head-sync") < compactHtml.indexOf("compact-head-values"),
+  "ZIP freshness must be visible above metrics when the overview is collapsed");
+assert.match(compactHtml, /🔄/);
+assert.match(compactHtml, /compact-head-stat:nth-child\(4\):before/);
 assert.equal((compactHtml.match(/class="compact-head-stat"/g) || []).length, 4);
 for (const label of ["Senaste resa", "ODO", "Denna månad", "Räckvidd kvar"]) {
   assert.ok(compactHtml.includes(label), "Missing compact metric: " + label);
