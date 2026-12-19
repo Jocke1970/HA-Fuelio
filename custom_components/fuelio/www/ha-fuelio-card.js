@@ -822,7 +822,7 @@ const ENTITY_SLUGS = Object.freeze({
             ["70_99", "70–99 km/h"],
             ["100_plus", "100+ km/h"],
           ];
-          const speedHtml = this._config.show_speed_profiles === true && profile?.status === "time_correlated"
+          const speedHtml = this._config.show_speed_profiles === true && profile?.status === "exact_triplog_file"
             ? `<div class="speed-profile">
                 <div class="speed-profile-title">📊 Hastighetsprofil</div>
                 ${bands.map(([key, label]) => {
@@ -832,7 +832,7 @@ const ENTITY_SLUGS = Object.freeze({
                     <div class="speed-profile-track"><div class="speed-profile-bar" style="width:${percent.toFixed(1)}%"></div></div>
                     <strong>${percent.toFixed(1)}%</strong></div>`;
                 }).join("")}
-                <div class="speed-profile-note">GPS-logg (tidsmatchad, preliminär) · ${esc(decimal(profile.average_kmh, "km/h"))} i snitt · ${esc(decimal(profile.top_kmh, "km/h"))} max</div>
+                <div class="speed-profile-note">GPS-logg (matchad via TripLogFile) · ${esc(decimal(profile.average_kmh, "km/h"))} i snitt · ${esc(decimal(profile.top_kmh, "km/h"))} max</div>
               </div>`
             : "";
           const journey = expanded ? `<div class="trip-journey">
