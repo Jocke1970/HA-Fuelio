@@ -18,6 +18,7 @@ from .parser import (
 MONTH_PATTERN = re.compile(r"20[0-9]{2}-(0[1-9]|1[0-2])\Z")
 MAX_PAGE_SIZE = 30
 MAX_PLACE_CHARS = 140
+ROUTE_ID_PATTERN = re.compile(r"[0-9]{10,16}\\Z")
 
 
 def _place(raw: str) -> str | None:
@@ -32,7 +33,7 @@ def _round(value: Decimal | None, places: int = 2) -> float | None:
     return round(float(value), places) if value is not None else None
 
 
-def project_trip_month(text: str, month: str, *, today: date | None = None, include_locations: bool = False) -> tuple[dict, ...]:
+def project_trip_month(text: str, month: str, *, today: date | None = None, include_locations: bool = False, include_route_ids: bool = False) -> tuple[dict, ...]:
     """Project just one month from an already bounded Fuelio CSV."""
     if not MONTH_PATTERN.fullmatch(month):
         raise ValueError("Invalid YYYY-MM month")
@@ -68,6 +69,11 @@ def project_trip_month(text: str, month: str, *, today: date | None = None, incl
             "top_kmh": _round(top * Decimal("3.6") if top is not None else None, 1),
             "estimated_cost": _round(cost),
         }
+        # Opaque private join key; only retained inside the coordinator when
+        # speed data was explicitly requested. Never sent to a client.
+        if include_route_ids:
+            raw_route_id = trip.get("TripLogFile", "").strip()
+            item["_route_id"] = raw_route_id if ROUTE_ID_PATTERN.fullmatch(raw_route_id) else None
         # These labels may contain home/work addresses; optional, bounded,
         # and excluded from API output unless explicitly requested.
         if include_locations:
@@ -78,7 +84,7 @@ def project_trip_month(text: str, month: str, *, today: date | None = None, incl
     return tuple(sorted(rows, key=lambda row: row["end"], reverse=True))
 
 
-def read_trip_month(path: str, month: str, *, today: date | None = None, include_locations: bool = False) -> tuple[dict, ...]:
+def read_trip_month(path: str, month: str, *, today: date | None = None, include_locations: bool = False, include_route_ids: bool = False) -> tuple[dict, ...]:
     """Read one bounded ZIP in memory without extracting anything to disk."""
     if not MONTH_PATTERN.fullmatch(month):
         raise ValueError("Invalid YYYY-MM month")
@@ -97,7 +103,7 @@ def read_trip_month(path: str, month: str, *, today: date | None = None, include
                 raise ValueError("Fuelio CSV too large")
     except (BadZipFile, EOFError) as exc:
         raise ValueError("Invalid Fuelio ZIP") from exc
-    return project_trip_month(raw.decode("utf-8-sig"), month, today=today, include_locations=include_locations)
+    return project_trip_month(raw.decode("utf-8-sig"), month, today=today, include_locations=include_locations, include_route_ids=include_route_ids)
 
 
 def trip_page(rows: tuple[dict, ...], month: str, page: int = 1) -> dict:
