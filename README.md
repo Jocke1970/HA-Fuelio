@@ -1,8 +1,8 @@
 # HA-Fuelio 🚙
 
-Fuelio-source-read-only Home Assistant integration for [Fuelio](https://www.fuel.io/). **Latest beta candidate: `2026.12.0b13` (promoted through `dev → beta` after CI); stable remains `2026.11.2` on `main`.** Development is gated `dev → beta → main`; `2026.11.2` is the current stable release after live Home Assistant validation of the OBD fuel-left calibration, bilingual UI, optional calendar configuration and existing dashboard/data flow.
+Fuelio-source-read-only Home Assistant integration for [Fuelio](https://www.fuel.io/). **Latest beta candidate under development: `2026.12.0b14` (`dev` only until prerelease publication); stable remains `2026.11.2` on `main`.** Development is gated `dev → beta → main`; `2026.11.2` is the current stable release after live Home Assistant validation of the OBD fuel-left calibration, bilingual UI, optional calendar configuration and existing dashboard/data flow.
 
-## Features and data contract (2026.12.0b13)
+## Features and data contract (2026.12.0b14)
 
 - Imports a **local**, single-vehicle, metric Fuelio sync CSV ZIP (`Vehicle`, `Log`, optional `CostCategories`, `Costs`, `TripLog`) about every five minutes. Read-only: never writes to the ZIP or Fuelio. Built-in Google Drive retrieval is **not implemented**; an external rclone workflow can keep this local ZIP current.
 - **Bilingual integration UI (English/Swedish):** config flow, options, sensor friendly names, services and both bundled dashboard cards follow the Home Assistant/browser language. Backend aggregate data stays language-neutral where practical.
@@ -64,7 +64,7 @@ Expanded trips now show **start time and optional StartName → travel metrics �
 
 The automatic fuel-remaining forecast now processes refill records sequentially. After driving since the previous refill, the predicted tank level is bounded to zero, then any additional partial refill is capped at configured physical tank capacity before driving to the next event. Previous b10 code added all liters over the entire period, consumed fuel afterwards and capped only at the end, potentially carrying physically impossible overfill (e.g. 60 L full + 54.89 L partial after 824 km) into the current remaining estimate. The effective fuel-available calibration basis is now adjusted to match accepted liters; optional diagnostics include `fuel_capacity_overflow_l` and `fuel_capacity_clamps`. Source Fuelio records are read-only and unchanged. Historical measured consumption and unrelated trip features are unaffected.
 
-### Compact Premium desktop dashboard (2026.12.0b13)
+### Compact Premium desktop dashboard (2026.12.0b14)
 
 Beta b13 refines the compact dashboard: **Översikt** and **Statistik** now share a single 50/50 icon-labelled tab row. Expanding either section reveals its content across the full card width; the underlying backend and data contracts are unchanged.
 
