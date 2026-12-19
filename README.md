@@ -150,18 +150,38 @@ expense_details_entity: sensor.YOUR_VEHICLE_booked_expense_entries
 
 Keep your real monthly sensor in `entity`. Set `expense_details_entity` to the actual sensor ID shown under Developer Tools → States (including localized/renamed IDs). This only affects the display lookup, not the integration's internal English `expense_details` key, any CSV data, or the frozen outer 11-tile layout.
 
-### Experimental route DATA inventory (dev only)
+### Experimental TripLogFile-linked DATA speed profiles (dev only)
 
-When a separate rclone `copy` job puts Fuelio `route-<numeric-id>.data` files in a sibling `routes/` folder next to the configured vehicle ZIP, HA-Fuelio can inspect a bounded sample on demand via the authenticated endpoint `GET /api/fuelio/route_profiles?entity_id=<fuelio_summary_sensor>&limit=100`. The endpoint returns per-file numeric identifiers and **speed aggregates only** (sample duration, time-weighted average, observed maximum and five duration bands). GPS coordinates, GPX tracks and route geometry are not returned, nor are they put into Recorder states. Invalid files are skipped and counted; a missing directory yields `directory_missing`.
+Fuelio's official CSV `TripLog` section contains `TripLogFile`, an opaque
+numeric key that directly identifies `route-<TripLogFile>.data`. This was
+verified against the seven original route files and the newer vehicle-2
+CSV backup: 7/7 exact IDs matched. The older vehicle-1 backup is an
+earlier snapshot of **the same Caddy**, not a separate car: both exports
+share the same vehicle identity, with 319 and 334 TripLog rows respectively.
 
-**Important limitation:** the route directory is shared by all ZIP files in the same folder and route IDs are not yet verified against TripLog. The endpoint is a **folder-level inventory**, not proof of per-vehicle ownership; do not present any profile as belonging to a selected trip until the link has been validated. Files are read on demand in an executor, not copied/renamed/deleted, and the original CSV importer, current sensors and UI remain unchanged. This is a dev prototype, not a released feature.
+The authenticated monthly trips endpoint accepts `include_speed=1`
+(default `0`; existing callers unchanged). Only when opted in, the
+backend privately reads the selected TripLog rows' `TripLogFile`
+identifiers and opens those **exact filenames** in the sibling
+`routes/` directory. Only up to 30 page-selected IDs are attempted;
+invalid and missing files are ignored. Duplicate IDs within the
+selected vehicle's month are not attached. The private key is stripped
+from the API response, which contains no GPS positions, tracks,
+addresses or file identifiers. The old folder-wide inventory endpoint
+was removed because a shared route directory might contain other
+vehicles' data.
 
-### Experimental TripLog ↔ DATA correlation (dev only)
+When a matching file is valid, the item includes
+`speed_profile.status = "exact_triplog_file"`, sample duration,
+time-weighted average and maximum speed, and five elapsed-time speed
+bands. All other items receive `status = "unmatched"`. The desktop
+card has an opt-in `show_speed_profiles: true` YAML option
+(default false). It renders a compact summary only when the exact-ID
+status is present; existing trip details and backend summaries remain
+unchanged. No GPS coordinates are stored in Home Assistant states or
+Recorder. File reads run in an executor, and neither the CSV nor
+routes are modified.
 
-The authenticated monthly trips endpoint now accepts optional `include_speed=1` (default `0`; existing callers unchanged). It inventories only DATA filenames whose Unix-millisecond IDs fall in the requested local month, computes summaries in the executor, and compares each candidate against both the TripLog start and end times. Only unique matches within the conservative time tolerances receive a `speed_profile` with `status: "time_correlated"`; all others are `unmatched`. If the inventory is truncated, no profiles are attached. A matching timestamp is **not** verified against Fuelio's internal `trip_logfile` foreign key, so results are preliminary and should be validated against a known real TripLog sample before enabling frontend display. Cache rows are not mutated by opt-in requests. No GPS positions, track geometries or location labels are added by the speed option, and `main`/`beta` stay unchanged.
-
-### Experimental compact speed profile display (dev only)
-
-The desktop card accepts `show_speed_profiles: true` in its Lovelace YAML (default false). When set, on-demand trip detail requests append `include_speed=1`; a unique `time_correlated` match displays five elapsed-time speed bands plus mean/top speed inside the expanded trip. The panel explicitly labels the match preliminary. Unmatched, missing, ambiguous or truncated route inventories do not show fabricated bars. The implementation uses speed aggregates only, with no route geometry or GPS coordinates. Month-boundary route IDs are scanned with a one-day overlap.
-
-This feature is **not yet released** and must not be enabled as a production recommendation until the correlation is checked against a real matching TripLog export and the shared-folder/multi-vehicle case is validated. Existing sensor output and the default dashboard are unchanged.
+This is still **dev-only** until installed-HA verification and a
+proper beta version/release. Earlier experimental time correlation
+is not used for API matching.
