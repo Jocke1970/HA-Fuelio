@@ -53,6 +53,22 @@ class InventoryTests(unittest.TestCase):
             self.assertNotIn("latitude", str(result))
             self.assertNotIn("59,18", str(result))
 
+    def test_month_boundary_candidates(self):
+        from datetime import datetime
+        from zoneinfo import ZoneInfo
+        with tempfile.TemporaryDirectory() as folder:
+            routes = Path(folder) / "routes"
+            routes.mkdir()
+            tz = ZoneInfo("Europe/Stockholm")
+            for local_time in ("2026-11-30T23:59:30", "2026-12-01T10:00:00",
+                               "2027-01-01T00:00:30", "2027-01-03T10:00:00"):
+                stamp = int(datetime.fromisoformat(local_time).replace(tzinfo=tz).timestamp() * 1000)
+                (routes / f"route-{stamp}.data").write_bytes(payload())
+            result = inventory.inventory_routes(Path(folder) / "vehicle.zip", month="2026-12",
+                                                timezone="Europe/Stockholm")
+            self.assertEqual(result["total_data_files"], 3)
+            self.assertEqual(len(result["profiles"]), 3)
+
     def test_limit_and_validation(self):
         with tempfile.TemporaryDirectory() as folder:
             routes = Path(folder) / "routes"
