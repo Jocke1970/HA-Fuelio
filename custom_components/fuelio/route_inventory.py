@@ -68,3 +68,31 @@ def inventory_routes(zip_path: str | Path, *, limit: int = MAX_PROFILES_PER_RESP
         "status": "ok", "total_data_files": len(files), "profiles": profiles,
         "invalid_files": invalid, "truncated": len(files) > limit,
     }
+
+
+def selected_route_profiles(zip_path: str | Path, route_ids: list[str] | tuple[str, ...]) -> dict[str, dict]:
+    """Read only explicitly joined Fuelio TripLogFile IDs.
+
+    The caller must take IDs from the selected vehicle's ZIP, never a request
+    parameter. Only exact direct-child file names are allowed. No GPS data.
+    """
+    if len(route_ids) > 30:
+        raise ValueError("Too many requested route profiles")
+    directory = route_directory_for_zip(zip_path)
+    if not directory.is_dir():
+        return {}
+    result: dict[str, dict] = {}
+    for route_id in set(route_ids):
+        if not isinstance(route_id, str) or not re.fullmatch(r"[0-9]{10,16}", route_id):
+            continue
+        path = directory / f"route-{route_id}.data"
+        try:
+            if path.is_symlink() or not path.is_file():
+                continue
+            if path.stat().st_size > MAX_DATA_BYTES:
+                continue
+            result[route_id] = summarize_route_data(path.read_bytes())
+        except (OSError, ValueError, UnicodeError, OverflowError):
+            # Missing/invalid files must never break ordinary trip details.
+            continue
+    return result
