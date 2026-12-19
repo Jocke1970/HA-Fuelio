@@ -1,4 +1,13 @@
-# HA-Fuelio 2026.12.0b13 – Compact overview/statistics tabs 🚗📊
+# HA-Fuelio 2026.12.0b14 – TripLogFile-linked speed profiles 🚗📊
+
+- Import route `.data` speed summaries from the read-only `routes/` folder beside the configured vehicle ZIP, using the **exact** `TripLogFile` key recorded in Fuelio's TripLog CSV.
+- Optionally show a compact five-band elapsed-time-weighted speed profile beneath expanded trip details with `show_speed_profiles: true` (default: disabled); unmatched trips remain unchanged.
+- Limit reads to the selected vehicle's actual TripLog IDs, never guess from timestamps or enumerate unrelated route files; reject ambiguous duplicate identifiers and skip missing/invalid or oversized DATA files.
+- Keep source ZIPs and route files untouched. Do not expose GPS coordinates or route identifiers in API responses or HA sensor attributes.
+- Verified seven original route identifiers against the newer CSV export; repository CI tests the parser, trip lookup, frontend and translations. Live Home Assistant verification is still required before a stable release.
+- This note describes the b14 **candidate on dev**; publishing a HACS prerelease requires an actual GitHub prerelease pointing at the tested beta commit.
+
+# HA-Fuelio 2026.12.0b14 – Compact overview/statistics tabs 🚗📊
 
 - Show **Översikt** and **Statistik** side by side, each taking half the compact dashboard width.
 - Include descriptive 📋 / 📊 icons, chevrons and a subtle selected-state accent.
