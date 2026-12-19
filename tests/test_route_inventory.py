@@ -69,6 +69,28 @@ class InventoryTests(unittest.TestCase):
             self.assertEqual(result["total_data_files"], 3)
             self.assertEqual(len(result["profiles"]), 3)
 
+    def test_exact_selected_route_ids_only(self):
+        with tempfile.TemporaryDirectory() as folder:
+            routes = Path(folder) / "routes"
+            routes.mkdir()
+            (routes / "route-1797527066365.data").write_bytes(payload())
+            (routes / "route-1797487423652.data").write_bytes(payload())
+            (routes / "route-1797527066366.data").write_bytes(b"corrupt")
+            selected = inventory.selected_route_profiles(
+                Path(folder) / "vehicle-2-sync.csv.zip", ["1797527066365"]
+            )
+            self.assertEqual(list(selected), ["1797527066365"])
+            self.assertEqual(selected["1797527066365"]["sampled_seconds"], 2)
+            self.assertNotIn("1797487423652", str(selected))
+            self.assertEqual(inventory.selected_route_profiles(
+                Path(folder) / "vehicle-1-sync.csv.zip", ["1797527066366"]
+            ), {})
+            self.assertEqual(inventory.selected_route_profiles(
+                Path(folder) / "vehicle-2-sync.csv.zip", ["../route-1797527066365"]
+            ), {})
+            with self.assertRaises(ValueError):
+                inventory.selected_route_profiles(Path(folder) / "vehicle.zip", ["1797527066365"] * 31)
+
     def test_limit_and_validation(self):
         with tempfile.TemporaryDirectory() as folder:
             routes = Path(folder) / "routes"
