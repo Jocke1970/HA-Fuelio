@@ -159,3 +159,9 @@ When a separate rclone `copy` job puts Fuelio `route-<numeric-id>.data` files in
 ### Experimental TripLog ↔ DATA correlation (dev only)
 
 The authenticated monthly trips endpoint now accepts optional `include_speed=1` (default `0`; existing callers unchanged). It inventories only DATA filenames whose Unix-millisecond IDs fall in the requested local month, computes summaries in the executor, and compares each candidate against both the TripLog start and end times. Only unique matches within the conservative time tolerances receive a `speed_profile` with `status: "time_correlated"`; all others are `unmatched`. If the inventory is truncated, no profiles are attached. A matching timestamp is **not** verified against Fuelio's internal `trip_logfile` foreign key, so results are preliminary and should be validated against a known real TripLog sample before enabling frontend display. Cache rows are not mutated by opt-in requests. No GPS positions, track geometries or location labels are added by the speed option, and `main`/`beta` stay unchanged.
+
+### Experimental compact speed profile display (dev only)
+
+The desktop card accepts `show_speed_profiles: true` in its Lovelace YAML (default false). When set, on-demand trip detail requests append `include_speed=1`; a unique `time_correlated` match displays five elapsed-time speed bands plus mean/top speed inside the expanded trip. The panel explicitly labels the match preliminary. Unmatched, missing, ambiguous or truncated route inventories do not show fabricated bars. The implementation uses speed aggregates only, with no route geometry or GPS coordinates. Month-boundary route IDs are scanned with a one-day overlap.
+
+This feature is **not yet released** and must not be enabled as a production recommendation until the correlation is checked against a real matching TripLog export and the shared-folder/multi-vehicle case is validated. Existing sensor output and the default dashboard are unchanged.
