@@ -6,7 +6,7 @@ GPS coordinates never leave the parser.
 from __future__ import annotations
 
 from pathlib import Path
-from datetime import datetime
+from datetime import datetime, timedelta
 from zoneinfo import ZoneInfo
 import re
 
@@ -28,6 +28,12 @@ def inventory_routes(zip_path: str | Path, *, limit: int = MAX_PROFILES_PER_RESP
     if month is not None and not re.fullmatch(r"20[0-9]{2}-(0[1-9]|1[0-2])", month):
         raise ValueError("Invalid route month")
     zone = ZoneInfo(timezone) if month is not None else None
+    # Include boundary-day candidates: the route may start before midnight
+    # and end within the requested month (or vice versa).
+    year, m = map(int, month.split('-')) if month is not None else (None, None)
+    lower = datetime(year, m, 1, tzinfo=zone) - timedelta(days=1) if month is not None else None
+    upper = (datetime(year + (m == 12), m % 12 + 1, 1, tzinfo=zone)
+             + timedelta(days=1)) if month is not None else None
     directory = route_directory_for_zip(zip_path)
     if not directory.is_dir():
         return {"status": "directory_missing", "total_data_files": 0,
@@ -43,8 +49,8 @@ def inventory_routes(zip_path: str | Path, *, limit: int = MAX_PROFILES_PER_RESP
             if month is not None:
                 # Route identifier encodes Unix milliseconds; filter before
                 # reading bytes to keep per-month requests bounded.
-                route_month = datetime.fromtimestamp(int(found.group(1)) / 1000, zone).strftime("%Y-%m")
-                if route_month != month:
+                route_time = datetime.fromtimestamp(int(found.group(1)) / 1000, zone)
+                if not lower <= route_time < upper:
                     continue
             files.append(path)
     files.sort(key=lambda path: path.name, reverse=True)
