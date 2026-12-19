@@ -65,6 +65,26 @@ def fixture():
 
 
 class TripDetailsTests(unittest.TestCase):
+    def test_route_id_is_private_and_opt_in(self):
+        # Insert a real Fuelio-style TripLogFile field in the source header
+        # and a distinct numeric route key in each trip row.
+        rows = list(csv.reader(StringIO(fixture())))
+        section_idx = next(i for i, row in enumerate(rows) if row == ["## TripLog"])
+        header = rows[section_idx + 1]
+        header.append("TripLogFile")
+        for idx, route_id in enumerate(("1797527066365", "1797487423652", "1797345831808")):
+            rows[section_idx + 2 + idx].append(route_id)
+        buffer = StringIO()
+        csv.writer(buffer).writerows(rows)
+        prepared = buffer.getvalue()
+        default = trips.project_trip_month(prepared, "2026-12", today=date(2026, 12, 14))
+        self.assertNotIn("_route_id", default[0])
+        included = trips.project_trip_month(prepared, "2026-12", today=date(2026, 12, 14),
+                                            include_route_ids=True)
+        self.assertEqual(included[0]["_route_id"], "1797527066365")
+        # Raw route identifiers must not leak into public default projection.
+        self.assertNotIn("1797527066365", str(trips.trip_page(default, "2026-12")))
+
     def test_selected_month_order_conversion_and_privacy(self):
         rows = trips.project_trip_month(fixture(), "2026-12", today=date(2026, 12, 14))
         self.assertEqual(len(rows), 2)
