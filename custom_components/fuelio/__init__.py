@@ -33,8 +33,7 @@ from .const import (
     SERVICE_CLEAR_RANGE_CALIBRATION,
 )
 from .trip_details import MONTH_PATTERN, read_trip_month, trip_page
-from .route_inventory import inventory_routes
-from .route_match import correlate_trip_profiles
+from .route_inventory import selected_route_profiles
 from .parser import (
     FuelioSnapshot,
     apply_fuel_left_calibration,
@@ -56,7 +55,6 @@ FRONTEND_REGISTERED = "_frontend_registered"
 SERVICES_REGISTERED = "_services_registered"
 CALIBRATION_STORE_VERSION = 1
 TRIP_DETAILS_VIEW_REGISTERED = "_trip_details_view_registered"
-ROUTE_PROFILES_VIEW_REGISTERED = "_route_profiles_view_registered"
 TRIP_CACHE_MONTHS = 3
 
 
@@ -86,11 +84,12 @@ class FuelioCoordinator(DataUpdateCoordinator[FuelioSnapshot]):
             # mtime changes and the cached month is invalidated.
             stat = await self.hass.async_add_executor_job(Path(self.path).stat)
             stamp = (stat.st_mtime_ns, stat.st_size)
-            cache_key = (month, include_locations)
+            cache_key = (month, include_locations, include_speed)
             cached = self._trip_cache.get(cache_key)
             if cached is None or cached[0] != stamp:
                 rows = await self.hass.async_add_executor_job(
-                    partial(read_trip_month, self.path, month, include_locations=include_locations)
+                    partial(read_trip_month, self.path, month, include_locations=include_locations,
+                            include_route_ids=include_speed)
                 )
                 self._trip_cache[cache_key] = (stamp, rows)
             else:
@@ -100,31 +99,38 @@ class FuelioCoordinator(DataUpdateCoordinator[FuelioSnapshot]):
                 self._trip_cache.popitem(last=False)
             result = trip_page(rows, month, page)
             if include_speed:
-                route_inventory = await self.hass.async_add_executor_job(
-                    partial(inventory_routes, self.path, month=month,
-                            timezone=self.hass.config.time_zone)
+                # The exact TripLogFile key is kept private inside the coordinator.
+                # Never scan unrelated files from a shared multi-vehicle folder.
+                from collections import Counter
+                id_counts = Counter(row.get("_route_id") for row in rows if row.get("_route_id"))
+                selected = [row.get("_route_id") for row in result["items"]]
+                unique_ids = [rid for rid in selected if rid and id_counts[rid] == 1]
+                profiles = await self.hass.async_add_executor_job(
+                    partial(selected_route_profiles, self.path, unique_ids)
                 )
-                if route_inventory["truncated"]:
-                    result["speed_profile_status"] = "inventory_truncated"
-                else:
-                    matches = correlate_trip_profiles(
-                        rows, route_inventory["profiles"], self.hass.config.time_zone
-                    )
-                    begin = (page - 1) * result["page_size"]
-                    # Do not mutate cached month rows shared by ordinary requests.
-                    result["items"] = [
-                        {**item, "speed_profile": match}
-                        for item, match in zip(result["items"], matches[begin:begin + result["page_size"]])
-                    ]
-                    result["speed_profile_status"] = route_inventory["status"]
+                sanitized = []
+                for item in result["items"]:
+                    rid = item.get("_route_id")
+                    clean = {key: value for key, value in item.items() if key != "_route_id"}
+                    match = profiles.get(rid) if rid and id_counts[rid] == 1 else None
+                    if match is not None:
+                        clean["speed_profile"] = {
+                            "status": "exact_triplog_file",
+                            "sampled_seconds": match.get("sampled_seconds"),
+                            "average_kmh": match.get("average_kmh"),
+                            "top_kmh": match.get("top_kmh"),
+                            "percent_by_band": match.get("percent_by_band"),
+                            "seconds_by_band": match.get("seconds_by_band"),
+                            "skipped_intervals": match.get("skipped_intervals"),
+                        }
+                    else:
+                        clean["speed_profile"] = {"status": "unmatched"}
+                    sanitized.append(clean)
+                result["items"] = sanitized
+                result["speed_profile_status"] = "exact_triplog_file"
+
             result["cache_months"] = len(self._trip_cache)
             return result
-
-    async def async_route_profiles(self, limit: int = 100) -> dict:
-        """Read imported profiles on demand, off the HA event loop."""
-        return await self.hass.async_add_executor_job(
-            partial(inventory_routes, self.path, limit=limit)
-        )
 
     async def async_initialize(self) -> None:
         """Load an HA-local calibration before the first coordinator refresh."""
@@ -451,39 +457,6 @@ class FuelioTripDetailsView(HomeAssistantView):
         return self.json(response)
 
 
-class FuelioRouteProfilesView(HomeAssistantView):
-    """Authenticated, vehicle-selected, coordinate-free DATA inventory."""
-
-    url = "/api/fuelio/route_profiles"
-    name = "api:fuelio:route_profiles"
-    requires_auth = True
-
-    def __init__(self, hass: HomeAssistant) -> None:
-        self.hass = hass
-
-    async def get(self, request):
-        from aiohttp import web
-
-        entity_id = request.query.get("entity_id", "")
-        raw_limit = request.query.get("limit", "100")
-        if not raw_limit.isascii() or not raw_limit.isdecimal():
-            raise web.HTTPBadRequest(text="Invalid limit")
-        limit = int(raw_limit)
-        if not 1 <= limit <= 100:
-            raise web.HTTPBadRequest(text="Invalid limit")
-        registered = er.async_get(self.hass).async_get(entity_id)
-        if not registered or registered.platform != DOMAIN or not registered.config_entry_id:
-            raise web.HTTPNotFound(text="Fuelio sensor not available")
-        coordinator = self.hass.data.get(DOMAIN, {}).get(registered.config_entry_id)
-        if not isinstance(coordinator, FuelioCoordinator):
-            raise web.HTTPNotFound(text="Fuelio entry not available")
-        try:
-            result = await coordinator.async_route_profiles(limit=limit)
-        except (OSError, ValueError):
-            raise web.HTTPServiceUnavailable(text="Route inventory unavailable") from None
-        return self.json(result)
-
-
 async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     """Set up integration-global resources and services."""
     await _async_register_services(hass)
@@ -491,9 +464,6 @@ async def async_setup(hass: HomeAssistant, config: dict) -> bool:
     if not domain_data.get(TRIP_DETAILS_VIEW_REGISTERED):
         hass.http.register_view(FuelioTripDetailsView(hass))
         domain_data[TRIP_DETAILS_VIEW_REGISTERED] = True
-    if not domain_data.get(ROUTE_PROFILES_VIEW_REGISTERED):
-        hass.http.register_view(FuelioRouteProfilesView(hass))
-        domain_data[ROUTE_PROFILES_VIEW_REGISTERED] = True
     return True
 
 
