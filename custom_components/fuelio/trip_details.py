@@ -18,7 +18,7 @@ from .parser import (
 MONTH_PATTERN = re.compile(r"20[0-9]{2}-(0[1-9]|1[0-2])\Z")
 MAX_PAGE_SIZE = 30
 MAX_PLACE_CHARS = 140
-ROUTE_ID_PATTERN = re.compile(r"[0-9]{10,16}\\Z")
+ROUTE_ID_PATTERN = re.compile(r"[0-9]{10,16}\Z")
 
 
 def _place(raw: str) -> str | None:
