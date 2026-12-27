@@ -1,6 +1,6 @@
 # HA-Fuelio developer documentation
 
-**Current release candidate: `2026.12.0b14` on `dev`, awaiting prerelease publication through `beta`; stable `2026.11.2` remains on `main`.** Read the [root README](../README.md) first for current installation, available features and limitations.
+**Current release candidate: `2026.12.0b15` on `dev`, awaiting prerelease publication through `beta`; stable `2026.11.2` remains on `main`.** Read the [root README](../README.md) first for current installation, available features and limitations.
 
 ## Current documentation
 
@@ -33,6 +33,11 @@
 Only synthetic test fixtures belong in public GitHub. Never commit Fuelio backup files, identifiable screenshots, vehicle identifiers, route data or credentials. Development and publication proceed `dev → beta → main`; do not promote stable until unresolved real-data issues are checked. Stable tags/releases are created only after the exact `main` commit has passed the normal test workflow and the manifest, README, developer docs, card versions and first release-notes heading all agree on the stable version.
 
 
-## 2026.12.0b14 route speed-profile candidate
+## 2026.12.0b15 route speed-profile candidate
 
 The optional `show_speed_profiles: true` desktop card setting adds a five-band speed-duration distribution to an expanded TripLog row only when the corresponding route DATA file exists. The backend performs an exact, private `TripLogFile` → `route-<ID>.data` lookup within the sibling `routes/` folder; it does not guess by timestamps or enumerate unrelated vehicles' traces. The old folder-wide route inventory endpoint was removed. Requests without `include_speed=1` preserve the existing API response, and no GPS coordinate or route ID is returned. The original source ZIP and `.data` files are not changed. The seven provided DATA IDs were found in the newer Caddy CSV export. Keep the feature opt-in until real-HA smoke testing and do not promote stable without explicit review.
+
+
+## b15 header and source-age semantics
+
+The desktop header displays the source ZIP modification time as `ZIP uppdaterad`, separate from `Senaste resa`. Source age is visually marked as current under 24 h, warning at 24 h, stale at 48 h or unknown for unparseable/future-skewed timestamps. This is **file age**, not a direct check of rclone scheduling or backup upload health. The category updates upon subsequent HA state updates. No backend polling, Recorder storage or sensor additions.
