@@ -102,6 +102,11 @@ const ENTITY_SLUGS = Object.freeze({
     .compact-head-date.is-ready { color:var(--success-color,#32804b); }
     .compact-head-sync { display:flex; align-items:center; gap:7px; padding:7px 10px; border-radius:10px; background:color-mix(in srgb,var(--card-background-color,#fff) 88%,var(--primary-color,#03a9f4) 12%); font-size:.72rem; color:var(--secondary-text-color,#68727d); min-width:0; }
     .compact-head-sync strong { color:var(--primary-text-color,#202124); font-variant-numeric:tabular-nums; font-weight:800; }
+    .zip-freshness { margin-left:auto; padding:3px 7px; border-radius:999px; font-size:.65rem; font-weight:800; white-space:nowrap; }
+    .zip-freshness.is-fresh { color:var(--success-color,#32804b); background:color-mix(in srgb,var(--card-background-color,#fff) 82%,var(--success-color,#4caf50) 18%); }
+    .zip-freshness.is-warning { color:#986500; background:color-mix(in srgb,var(--card-background-color,#fff) 76%,#e6a826 24%); }
+    .zip-freshness.is-stale { color:var(--error-color,#b3261e); background:color-mix(in srgb,var(--card-background-color,#fff) 80%,var(--error-color,#b3261e) 20%); }
+    .zip-freshness.is-unknown { color:var(--secondary-text-color,#68727d); background:var(--secondary-background-color,#e4e6e8); }
     .compact-head-values { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:7px; }
     .compact-head-stat { position:relative; min-width:0; min-height:67px; padding:10px 6px 9px; border-radius:13px; background:var(--secondary-background-color,#f4f5f7); text-align:center; overflow:hidden; }
     .compact-head-stat:before { content:""; position:absolute; inset:0 0 auto; height:3px; background:var(--primary-color,#03a9f4); opacity:.5; }
@@ -638,6 +643,22 @@ const ENTITY_SLUGS = Object.freeze({
     static getStubConfig() { return { entity: "sensor.din_bil_monthly_cost_breakdown" }; }
     getCardSize() { return 10; }
 
+    _zipFreshness(raw, now = Date.now()) {
+      // last_app_sync is the source ZIP mtime, not proof of rclone success.
+      // Never classify absent, malformed or future timestamps as a sync failure.
+      if (typeof raw !== "string" || !raw || ["unknown", "unavailable"].includes(raw)) {
+        return {level: "unknown", label: "Tid saknas"};
+      }
+      const updated = Date.parse(raw);
+      if (!Number.isFinite(updated) || !Number.isFinite(now) || updated > now + 5 * 60_000) {
+        return {level: "unknown", label: "Tid osäker"};
+      }
+      const age = Math.max(0, now - updated);
+      if (age >= 48 * 3_600_000) return {level: "stale", label: "Över 48 h"};
+      if (age >= 24 * 3_600_000) return {level: "warning", label: "Över 24 h"};
+      return {level: "fresh", label: "Aktuell"};
+    }
+
     set hass(hass) {
       this._hass = hass;
       if (!this._config) return;
@@ -657,8 +678,12 @@ const ENTITY_SLUGS = Object.freeze({
         const entry = this._state(key);
         return entry ? `${entry.state}|${entry.last_updated || ""}|${key === "monthly_cost_breakdown" ? JSON.stringify([entry.attributes?.months || [], entry.attributes?.years || [], entry.attributes?.categories_all || [], entry.attributes?.trip_statistics || {}]) : (entry.attributes?.recorded_on || "")}` : "missing";
       }).join(";");
-      if (signature === this._signature) return;
-      this._signature = signature;
+      // Re-render when the source ZIP passes a freshness threshold even if
+      // no Fuelio sensor has changed (other HA state updates drive this setter).
+      const freshLevel = this._zipFreshness(this._state("last_app_sync")?.state).level;
+      const fullSignature = signature + ";zip-freshness:" + freshLevel;
+      if (fullSignature === this._signature) return;
+      this._signature = fullSignature;
       this._render();
     }
 
@@ -1426,6 +1451,7 @@ const ENTITY_SLUGS = Object.freeze({
         row?.estimate_coverage?.includes?.("one_consumption_value") ? "En förbrukningsavläsning – begränsat underlag" :
         row?.odo_coverage === "partial_start" ? "Delperiod från första mätningen" : "Uppskattning";
       const syncText = dateTime(this._state("last_app_sync")?.state);
+      const zipFreshness = this._zipFreshness(this._state("last_app_sync")?.state);
       const kpis = `<div class="kpi-strip">
         ${this._kpi("🛣️", "Mätarställning", decimal(this._value("latest_odometer_km"), "km"))}
         ${this._kpi("📍", "Körsträcka denna månad", decimal(nowMonth?.km, "km"), odoNote(nowMonth), "distance", nowMonth?.month?.slice(0,4))}
@@ -1609,6 +1635,7 @@ const ENTITY_SLUGS = Object.freeze({
             <span class="compact-head-date ${isAvailable ? "is-ready" : ""}" aria-label="Datastatus">${isAvailable ? "● Data OK" : "⚠ Data saknas"}</span></div>
           <div class="compact-head-sync" aria-label="Senaste ZIP-uppdatering">
             <span aria-hidden="true">🔄</span><span>ZIP uppdaterad <strong>${esc(syncText)}</strong></span>
+            <span class="zip-freshness is-${zipFreshness.level}" data-freshness="${zipFreshness.level}">${esc(zipFreshness.label)}</span>
           </div>
           <div class="compact-head-values">
             ${compactStat("🚗", "Senaste resa", date(this._state("last_trip_date")?.state))}
