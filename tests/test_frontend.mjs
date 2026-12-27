@@ -96,6 +96,14 @@ assert.match(card.shadowRoot.innerHTML, /2026-10-18/);
 const compactHtml = card.shadowRoot.innerHTML;
 assert.match(compactHtml, /class="compact-head-values"/);
 assert.match(compactHtml, /class="compact-head-sync"/);
+assert.equal(card._zipFreshness(new Date(Date.now() - 3_600_000).toISOString()).level, "fresh");
+assert.equal(card._zipFreshness(new Date(Date.now() - 25 * 3_600_000).toISOString()).level, "warning");
+assert.equal(card._zipFreshness(new Date(Date.now() - 49 * 3_600_000).toISOString()).level, "stale");
+assert.equal(card._zipFreshness("unavailable").level, "unknown");
+assert.equal(card._zipFreshness("not a date").level, "unknown");
+assert.equal(card._zipFreshness(new Date(Date.now() + 10 * 60_000).toISOString()).level, "unknown");
+assert.match(compactHtml, /class="zip-freshness is-/);
+assert.match(compactHtml, /data-freshness="/);
 assert.match(compactHtml, /aria-label="Senaste ZIP-uppdatering"/);
 assert.ok(compactHtml.indexOf("compact-head-sync") < compactHtml.indexOf("compact-head-values"),
   "ZIP freshness must be visible above metrics when the overview is collapsed");
