@@ -1,3 +1,11 @@
+# HA-Fuelio 2026.12.0b15 – Premium compact header and ZIP freshness 🚗✨
+
+- Refine the desktop top card with icon-led metrics, stronger typographic hierarchy and compact accent lines; preserve the two independent Overview/Statistics tabs and responsive 2×2 layout.
+- Show the latest local source ZIP modification timestamp directly under the main title even while both expanders are collapsed. This comes from the existing `last_app_sync` sensor (source file mtime), **not** from the latest trip or the time the integration polled.
+- Show a compact source-age indicator: **Aktuell** under 24 hours, **Över 24 h** after 24 hours, **Över 48 h** after 48 hours, neutral when timestamp is missing/invalid/future-skewed. An old ZIP is not proof of rclone failure or a missing scheduled sync; no new journeys may have been recorded.
+- Reevaluate the status when Home Assistant sends new state updates, even if the Fuelio sensor values are unchanged. No new sensors, data fetching, writes or Recorder records.
+- Add frontend regressions for threshold boundaries, unavailable/future timestamps and collapsed-header visibility. Keep speed profiles introduced in b14 unchanged.
+
 # HA-Fuelio 2026.12.0b14 – TripLogFile-linked speed profiles 🚗📊
 
 - Import route `.data` speed summaries from the read-only `routes/` folder beside the configured vehicle ZIP, using the **exact** `TripLogFile` key recorded in Fuelio's TripLog CSV.
